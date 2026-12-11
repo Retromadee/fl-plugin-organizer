@@ -410,10 +410,8 @@ public enum UsageScanner {
     static func projectRoots(_ paths: [String], home: String) -> [URL] {
         let skip = ["/Library/", "/.Trash/", "/Applications/", "/System/", "/private/"]
         func isPack(_ path: String) -> Bool { (path as NSString).pathComponents.contains(where: isPackFolder) }
+        // iCloud Drive (inside ~/Library) is skipped too: add it by hand to include it.
         var roots = Set<String>()
-        // iCloud Drive sits inside ~/Library: one entry for all of it.
-        let iCloud = home + "/Library/Mobile Documents/com~apple~CloudDocs"
-        for path in paths where path.hasPrefix(iCloud + "/") && !isPack(path) { roots.insert(iCloud) }
         for path in paths where !skip.contains(where: path.contains) && !isPack(path) {
             let parent = (path as NSString).deletingLastPathComponent
             var parts = (parent as NSString).pathComponents
