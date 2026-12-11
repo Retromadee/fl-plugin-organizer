@@ -52,11 +52,17 @@ public enum Organizer {
         }
         let overrides = Dictionary(options.overrides.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
         let layout = ExistingLayout(options)
-        return entries.map { entry -> Placement in
-            var p = classify(entry, index: index, overrides: overrides, layout: layout)
-            p.currentFolders = layout.folders[entry.name.lowercased()] ?? []
-            return p
+        // Classifying reads each plugin's bundle, so do it in parallel.
+        var results = [Placement?](repeating: nil, count: entries.count)
+        results.withUnsafeMutableBufferPointer { slots in
+            let slots = slots
+            DispatchQueue.concurrentPerform(iterations: entries.count) { i in
+                var p = classify(entries[i], index: index, overrides: overrides, layout: layout)
+                p.currentFolders = layout.folders[entries[i].name.lowercased()] ?? []
+                slots[i] = p
+            }
         }
+        return results.compactMap { $0 }
         .sorted { $0.entry.name.localizedCaseInsensitiveCompare($1.entry.name) == .orderedAscending }
     }
 

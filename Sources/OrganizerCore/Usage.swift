@@ -127,16 +127,45 @@ public enum UsageScanner {
              names: Set([p.entry.name.lowercased(), Classifier.baseName(p.entry.name).lowercased()])
                 .union((formats[p.entry.name.lowercased()]?.names ?? []).filter { (nameOwners[$0] ?? 0) <= 1 }))
         }
-        for (i, file) in files.enumerated() {
-            progress?(i, files.count)
-            guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { continue }
-            let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-            let found = contents(of: data)
-            for key in keys {
-                let hit = !key.files.isDisjoint(with: found.pluginFiles) || !key.names.isDisjoint(with: found.names)
-                guard hit else { continue }
-                songs[key.id, default: []].insert(songName(file))
-                if let date, date > (usage[key.id]?.lastUsed ?? .distantPast) { usage[key.id]?.lastUsed = date }
+        // Lookup tables: identifier -> plugins it belongs to.
+        var byFile: [String: [Int]] = [:], byName: [String: [Int]] = [:]
+        for (k, key) in keys.enumerated() {
+            for f in key.files { byFile[f, default: []].append(k) }
+            for n in key.names { byName[n, default: []].append(k) }
+        }
+
+        // Read and match the project files in parallel; each file's result goes to its own slot.
+        struct FileHit { var keys = Set<Int>(); var date: Date? }
+        var hits = [FileHit?](repeating: nil, count: files.count)
+        let lock = NSLock()
+        var done = 0
+        hits.withUnsafeMutableBufferPointer { slots in
+            let slots = slots
+            DispatchQueue.concurrentPerform(iterations: files.count) { i in
+                let file = files[i]
+                if let data = try? Data(contentsOf: file, options: .mappedIfSafe) {
+                    let found = contents(of: data)
+                    var hit = FileHit()
+                    for f in found.pluginFiles { if let ks = byFile[f] { hit.keys.formUnion(ks) } }
+                    for n in found.names { if let ks = byName[n] { hit.keys.formUnion(ks) } }
+                    if !hit.keys.isEmpty {
+                        hit.date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                    }
+                    slots[i] = hit
+                }
+                if let progress {
+                    lock.lock(); done += 1; let n = done; lock.unlock()
+                    if n % 25 == 0 { progress(n, files.count) }
+                }
+            }
+        }
+        for (i, hit) in hits.enumerated() {
+            guard let hit, !hit.keys.isEmpty else { continue }
+            let song = songName(files[i])
+            for k in hit.keys {
+                let id = keys[k].id
+                songs[id, default: []].insert(song)
+                if let date = hit.date, date > (usage[id]?.lastUsed ?? .distantPast) { usage[id]?.lastUsed = date }
             }
         }
         progress?(files.count, files.count)

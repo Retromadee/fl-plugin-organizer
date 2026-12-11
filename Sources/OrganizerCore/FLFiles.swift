@@ -26,15 +26,19 @@ enum FST {
 
     static func printableRuns(_ data: Data, minLength: Int) -> [String] {
         var out: [String] = []
-        var current: [UInt8] = []
-        func flush() {
-            if current.count >= minLength { out.append(String(decoding: current, as: UTF8.self)) }
-            current.removeAll(keepingCapacity: true)
+        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            let bytes = raw.bindMemory(to: UInt8.self)
+            var i = 0
+            let n = bytes.count
+            while i < n {
+                guard bytes[i] >= 0x20 && bytes[i] < 0x7F else { i += 1; continue }
+                let start = i
+                while i < n && bytes[i] >= 0x20 && bytes[i] < 0x7F { i += 1 }
+                if i - start >= minLength {
+                    out.append(String(decoding: UnsafeBufferPointer(rebasing: bytes[start..<i]), as: UTF8.self))
+                }
+            }
         }
-        for byte in data {
-            if byte >= 0x20 && byte < 0x7F { current.append(byte) } else { flush() }
-        }
-        flush()
         return out
     }
 
@@ -101,26 +105,36 @@ struct ScanIndex {
         var out: [String: Identifiers] = [:]
         let fm = FileManager.default
         guard let walker = fm.enumerator(at: installedEffects, includingPropertiesForKeys: nil) else { return out }
+        let nfos = (walker.allObjects as? [URL] ?? []).filter { $0.pathExtension.lowercased() == "nfo" }
         let wordLike = try! NSRegularExpression(pattern: #"^[A-Za-z0-9][A-Za-z0-9 ._+&()'#-]{3,}$"#)
-        for case let nfo as URL in walker where nfo.pathExtension.lowercased() == "nfo" {
-            let info = NFO.parse(nfo)
-            let name = (info["ps_name"] ?? nfo.deletingPathExtension().lastPathComponent).lowercased()
-            var ids = out[name] ?? Identifiers()
-            ids.names.insert(name)
-            if let file = info["ps_file_filename_0"], file.hasPrefix("/") { ids.files.insert(fileKey(file)) }
-            let vendor = info["ps_file_vendorname_0"]?.lowercased()
-            let fst = nfo.deletingPathExtension().appendingPathExtension("fst")
-            for s in FST.strings(fst) where !s.contains("/") && !s.hasPrefix("FL") {
-                let range = NSRange(s.startIndex..., in: s)
-                guard wordLike.firstMatch(in: s, range: range) != nil,
-                      s.range(of: #"^[0-9.]+$"#, options: .regularExpression) == nil else { continue }
-                let lower = s.lowercased()
-                guard lower != vendor else { continue }
-                ids.names.insert(lower)
-                // Text in presets ends with a length byte, e.g. "Pro-Q 48".
-                ids.names.insert(String(lower.dropLast()))
+        // Read each plugin's .nfo and .fst in parallel, then merge in order.
+        var parts = [(name: String, ids: Identifiers)?](repeating: nil, count: nfos.count)
+        parts.withUnsafeMutableBufferPointer { slots in
+            let slots = slots
+            DispatchQueue.concurrentPerform(iterations: nfos.count) { i in
+                let nfo = nfos[i]
+                let info = NFO.parse(nfo)
+                let name = (info["ps_name"] ?? nfo.deletingPathExtension().lastPathComponent).lowercased()
+                var ids = Identifiers()
+                ids.names.insert(name)
+                if let file = info["ps_file_filename_0"], file.hasPrefix("/") { ids.files.insert(fileKey(file)) }
+                let vendor = info["ps_file_vendorname_0"]?.lowercased()
+                let fst = nfo.deletingPathExtension().appendingPathExtension("fst")
+                for s in FST.strings(fst) where !s.contains("/") && !s.hasPrefix("FL") {
+                    guard !s.allSatisfy({ $0.isNumber || $0 == "." }),
+                          wordLike.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil else { continue }
+                    let lower = s.lowercased()
+                    guard lower != vendor else { continue }
+                    ids.names.insert(lower)
+                    // Text in presets ends with a length byte, e.g. "Pro-Q 48".
+                    ids.names.insert(String(lower.dropLast()))
+                }
+                slots[i] = (name, ids)
             }
-            out[name] = ids
+        }
+        for case let (name, ids)? in parts {
+            out[name, default: Identifiers()].names.formUnion(ids.names)
+            out[name, default: Identifiers()].files.formUnion(ids.files)
         }
         return out
     }
