@@ -308,6 +308,21 @@ struct ContentView: View {
                     .fontWeight(i == crumbs.count - 1 ? .medium : .regular)
             }
             Spacer(minLength: 16)
+            if let r = updater.available {
+                Button { updater.showSheet = true } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.down.circle.fill")
+                        Text("Update to \(r.version)").fontWeight(.medium)
+                    }
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12).frame(height: 30)
+                    .background(Capsule().fill(Theme.accent))
+                }
+                .buttonStyle(.plain)
+                .help("A new version of Plugin Organizer is available")
+                .transition(.scale.combined(with: .opacity))
+            }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
                 TextField("Search plugins", text: $search).textFieldStyle(.plain)
@@ -660,7 +675,6 @@ struct Sidebar: View {
     @Binding var showSidebar: Bool
     @Binding var showProjects: Bool
     @Binding var showFolderNames: Bool
-    @ObservedObject private var updater = Updater.shared
     @State private var expanded: Set<String> = []
     @State private var addingCategory = false
     @State private var newCategory = ""
@@ -716,21 +730,6 @@ struct Sidebar: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                if let r = updater.available {
-                    Button { updater.showSheet = true } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "arrow.down.circle.fill")
-                            Text("Update to \(r.version)").fontWeight(.medium)
-                            Spacer()
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12).frame(height: 32)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.accent))
-                    }
-                    .buttonStyle(.plain)
-                    .help("A new version of Plugin Organizer is available")
-                    .padding(.bottom, 6)
-                }
                 action("Project folders", "music.note.list", "\(model.projectFolders.count)") { showProjects = true }
                 action("Folder names", "folder.badge.gearshape", nil) { showFolderNames = true }
             }
