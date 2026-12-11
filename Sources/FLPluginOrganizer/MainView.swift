@@ -73,6 +73,9 @@ struct ContentView: View {
     @State private var cursor: Placement.ID?
     @State private var wide = true
     @AppStorage("appearance") private var appearance = "light"
+    /// Each folder or list remembers its sort and how far down you scrolled.
+    @State private var views = ViewMemory()
+    @State private var shownScope: Scope = .all
 
     // MARK: Data for the current view
 
@@ -162,10 +165,7 @@ struct ContentView: View {
             scope = .all
             selection.removeAll()
         }
-        .onChange(of: scope) { new in
-            selection.removeAll()
-            if new == .largest { sortKey = .size; ascending = false }
-        }
+        .onChange(of: scope) { _ in selection.removeAll() }
         .sheet(item: $songsFor) { p in SongsSheet(placement: p) }
         .sheet(item: $model.organizePlan) { plan in
             OrganizeSheet(plan: plan, targets: model.targets) { chosen in
@@ -222,6 +222,7 @@ struct ContentView: View {
             ScrollView {
                 // The column header stays pinned at the top while the list scrolls.
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    Color.clear.frame(height: 0).id(ViewMemory.top)
                     if !cardFolders.isEmpty { folderCards.padding(.bottom, 22) }
                     Section {
                         if layout == .list { listRows } else { gridRows }
@@ -232,8 +233,23 @@ struct ContentView: View {
                 .padding(.horizontal, 24)
                 .padding(.vertical, 20)
             }
+            .coordinateSpace(name: ViewMemory.space)
             .onChange(of: cursor) { id in
                 if let id { withAnimation(.easeOut(duration: 0.1)) { proxy.scrollTo(id) } }
+            }
+            .onChange(of: scope) { new in
+                // Remember how the folder you're leaving looked, then put the new one back as you left it.
+                views.saved[shownScope] = .init(sortKey: sortKey, ascending: ascending, topRow: views.top(in: shownScope))
+                shownScope = new
+                let state = views.saved[new]
+                if let state {
+                    sortKey = state.sortKey; ascending = state.ascending
+                } else if new == .largest {
+                    sortKey = .size; ascending = false
+                }
+                DispatchQueue.main.async {
+                    proxy.scrollTo(state?.topRow ?? ViewMemory.top, anchor: .top)
+                }
             }
             }
             .background(KeyCatcher(handler: handleKey))
@@ -429,7 +445,7 @@ struct ContentView: View {
     private var listRows: some View {
         let list = rows
         if list.isEmpty { emptyState.padding(.vertical, 40) }
-        ForEach(list) { p in
+        ForEach(Array(list.enumerated()), id: \.element.id) { index, p in
             PluginRow(placement: p, wide: wide, status: model.status(p), inCategory: model.categoryFolders(p), missingFolders: model.targets(p).filter { !p.currentFolders.contains($0) },
                       selected: selection.contains(p.id),
                       toggle: { toggle(p.id) }, click: { click(p.id, in: list) },
@@ -437,6 +453,7 @@ struct ContentView: View {
                 .id(p.id)
                 .contextMenu { menu(for: p.id) }
                 .draggable(dragPayload(p.id)) { dragPreview(p) }
+                .background(RowTracker(id: p.id, index: index, scope: scope, memory: views))
             Divider().overlay(Theme.hairline).padding(.leading, 45)
         }
     }
@@ -467,7 +484,7 @@ struct ContentView: View {
         let list = rows
         if list.isEmpty { emptyState.padding(.vertical, 40) }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 14)], spacing: 14) {
-            ForEach(list) { p in
+            ForEach(Array(list.enumerated()), id: \.element.id) { index, p in
                 PluginCard(placement: p, status: model.status(p), inCategory: model.categoryFolders(p), missingFolders: model.targets(p).filter { !p.currentFolders.contains($0) },
                            selected: selection.contains(p.id),
                            toggle: { toggle(p.id) }, click: { click(p.id, in: list) },
@@ -475,6 +492,7 @@ struct ContentView: View {
                     .id(p.id)
                     .contextMenu { menu(for: p.id) }
                     .draggable(dragPayload(p.id)) { dragPreview(p) }
+                    .background(RowTracker(id: p.id, index: index, scope: scope, memory: views))
             }
         }
     }
@@ -1493,3 +1511,59 @@ extension DAW {
     }
 }
 
+
+/// Remembers, for each folder or list, its sort and the row at the top of the screen. A class, so tracking
+/// rows as they scroll past doesn't redraw the view.
+final class ViewMemory {
+    struct State {
+        var sortKey: SortKey
+        var ascending: Bool
+        var topRow: String?
+    }
+
+    static let top = "plugin-list-top"
+    static let space = "plugin-list"
+    var saved: [Scope: State] = [:]
+    /// Rows on screen: id → (position in the list, distance from the top of the list view).
+    private var rows: [Scope: [String: (index: Int, y: CGFloat)]] = [:]
+    private var lastTop: [Scope: String] = [:]
+
+    func moved(_ id: String, _ index: Int, _ y: CGFloat, in scope: Scope) {
+        rows[scope, default: [:]][id] = (index, y)
+        note(scope)
+    }
+
+    func gone(_ id: String, in scope: Scope) {
+        rows[scope]?[id] = nil
+    }
+
+    /// The row to scroll back to. Kept when every row disappears at once (leaving the folder).
+    func top(in scope: Scope) -> String? { lastTop[scope] }
+
+    private func note(_ scope: Scope) {
+        // The row crossing the top edge of the list (its top at or just above it). Scrolling back puts its top
+        // on the edge, so every row you could see is on screen again.
+        guard let all = rows[scope],
+              let nearest = all.filter({ $0.value.y <= 1 }).max(by: { $0.value.y < $1.value.y })
+                ?? all.min(by: { $0.value.y < $1.value.y }) else { return }
+        lastTop[scope] = nearest.value.index == 0 ? ViewMemory.top : nearest.key
+    }
+}
+
+/// Reports where a row is on screen as the list scrolls.
+struct RowTracker: View {
+    let id: String
+    let index: Int
+    let scope: Scope
+    let memory: ViewMemory
+
+    var body: some View {
+        GeometryReader { g in
+            let y = g.frame(in: .named(ViewMemory.space)).minY
+            Color.clear
+                .onAppear { memory.moved(id, index, y, in: scope) }
+                .onChange(of: y) { memory.moved(id, index, $0, in: scope) }
+                .onDisappear { memory.gone(id, in: scope) }
+        }
+    }
+}
