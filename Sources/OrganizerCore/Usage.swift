@@ -397,6 +397,8 @@ public enum UsageScanner {
             let slots = slots
             DispatchQueue.concurrentPerform(iterations: files.count) { i in
                 let file = files[i].url
+                // Free each file's temporary strings as soon as it's read, not at the end of the scan.
+                autoreleasepool {
                 if let data = try? Data(contentsOf: file, options: .mappedIfSafe) {
                     let found = contents(of: data, daw: files[i].daw)
                     var hit = FileHit()
@@ -406,6 +408,7 @@ public enum UsageScanner {
                         hit.date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
                     }
                     slots[i] = hit
+                }
                 }
                 if let progress {
                     lock.lock(); done += 1; let n = done; lock.unlock()

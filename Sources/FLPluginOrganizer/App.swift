@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import OrganizerCore
 import SwiftUI
 
@@ -187,6 +188,7 @@ final class ViewModel: ObservableObject {
                     self.placements[i].songs = u.songs
                 }
                 self.usageScanned = true
+                releaseFreedMemory()
                 self.songsPerDAW = perDAW
                 self.cloudOnly = cloudOnly
                 self.usageStatus = "Usage from \(songs) songs"
@@ -287,6 +289,7 @@ final class ViewModel: ObservableObject {
                     self.placements[i].sizeMeasured = true
                 }
                 self.sizesMeasured = true
+                releaseFreedMemory()
             }
         }
     }
@@ -449,4 +452,9 @@ final class ViewModel: ObservableObject {
             organize([p])
         }
     }
+}
+
+/// Scans read many files at once; hand the memory they freed back to macOS so the app stays small.
+func releaseFreedMemory() {
+    malloc_zone_pressure_relief(nil, 0)
 }
