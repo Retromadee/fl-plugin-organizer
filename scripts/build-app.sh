@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds dist/FL Plugin Organizer.app, dist/fl-organize and zips for a GitHub release.
+# Builds dist/Plugin Organizer.app, dist/fl-organize and zips for a GitHub release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION="${VERSION:-1.0.0}"
-APP_NAME="FL Plugin Organizer"
+APP_NAME="Plugin Organizer"
 DIST="dist"
 APP="$DIST/$APP_NAME.app"
 
@@ -45,7 +45,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSDocumentsFolderUsageDescription</key>
-    <string>FL Plugin Organizer reads and organizes FL Studio's plugin database in your Documents folder.</string>
+    <string>Plugin Organizer reads and organizes FL Studio's plugin database in your Documents folder.</string>
 </dict>
 </plist>
 PLIST
@@ -57,14 +57,14 @@ xattr -cr "$APP" "$DIST/fl-organize"
 codesign --force --deep --sign - "$APP"
 codesign --force --sign - "$DIST/fl-organize"
 
-(cd "$DIST" && ditto -c -k --norsrc --noextattr --keepParent "$APP_NAME.app" "FL-Plugin-Organizer-macOS.zip" \
+(cd "$DIST" && ditto -c -k --norsrc --noextattr --keepParent "$APP_NAME.app" "Plugin-Organizer-macOS.zip" \
     && zip -q "fl-organize-macOS.zip" fl-organize)
 # Disk image: drag the app onto the Applications shortcut to install.
 STAGE="$(mktemp -d)"
 ditto --norsrc --noextattr "$APP" "$STAGE/$APP_NAME.app"
 ln -s /Applications "$STAGE/Applications"
-rm -f "$DIST/FL-Plugin-Organizer.dmg"
-hdiutil create -quiet -volname "$APP_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DIST/FL-Plugin-Organizer.dmg"
+rm -f "$DIST/Plugin-Organizer.dmg"
+hdiutil create -quiet -volname "$APP_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DIST/Plugin-Organizer.dmg"
 rm -rf "$STAGE"
 
 echo "Built:"

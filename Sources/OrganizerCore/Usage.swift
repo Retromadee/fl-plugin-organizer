@@ -214,6 +214,14 @@ public enum UsageScanner {
 
     // MARK: Finding projects
 
+    private static let packPattern = try! NSRegularExpression(
+        pattern: #"(?i)(^|[ _-])(packs?|samples?|loops|presets|templates|demo projects?)($|[ _-])"#)
+
+    /// Folders of sample packs, loops and templates: their demo projects aren't your songs.
+    static func isPackFolder(_ name: String) -> Bool {
+        packPattern.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+    }
+
     /// Every project under the folders: FL Studio autosaves, Pro Tools backups and Logic alternatives included.
     public static func projects(in folders: [URL]) -> [ProjectFile] {
         let fm = FileManager.default
@@ -226,7 +234,13 @@ public enum UsageScanner {
             guard let walker = fm.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey],
                                              options: [.skipsHiddenFiles]) else { continue }
             for case let url as URL in walker {
-                guard let daw = DAW(fileExtension: url.pathExtension) else { continue }
+                guard let daw = DAW(fileExtension: url.pathExtension) else {
+                    if isPackFolder(url.lastPathComponent),
+                       (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                        walker.skipDescendants()
+                    }
+                    continue
+                }
                 if daw == .logic {
                     walker.skipDescendants()
                     let alternatives = url.appendingPathComponent("Alternatives")
@@ -292,13 +306,16 @@ public enum UsageScanner {
     /// Groups project paths into a few top-level folders, e.g. ~/Documents/Mix-Projects.
     static func projectRoots(_ paths: [String], home: String) -> [URL] {
         let skip = ["/Library/", "/.Trash/", "/Applications/", "/System/", "/private/"]
+        func isPack(_ path: String) -> Bool { (path as NSString).pathComponents.contains(where: isPackFolder) }
         var roots = Set<String>()
-        for path in paths where !skip.contains(where: path.contains) {
+        for path in paths where !skip.contains(where: path.contains) && !isPack(path) {
             let parent = (path as NSString).deletingLastPathComponent
             var parts = (parent as NSString).pathComponents
             var keep: Int
             if parent.hasPrefix(home + "/") || parent == home {
                 keep = (home as NSString).pathComponents.count + 2
+                // A loose project right in ~/Music or ~/Documents would mean reading that whole folder.
+                guard parts.count >= keep else { continue }
             } else if parent.hasPrefix("/Volumes/") {
                 keep = 4   // "/", "Volumes", drive, folder
             } else { continue }

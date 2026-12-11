@@ -31,7 +31,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FL-Plugin-Organizer
+          name: Plugin-Organizer
           path: |
             dist/*.zip
             dist/*.dmg
@@ -42,5 +42,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/*.dmg dist/*.zip \
-            --title "FL Plugin Organizer $GITHUB_REF_NAME" --generate-notes \
+            --title "Plugin Organizer $GITHUB_REF_NAME" --generate-notes \
           || gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/*.zip --clobber

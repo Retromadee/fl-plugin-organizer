@@ -20,6 +20,8 @@ let dateFormat: DateFormatter = {
 enum Scope: Hashable {
     case all, notOrganized, mostUsed, rarelyUsed, neverUsed, needsCheck, largest
     case folder(String)
+    case format(PluginFormat)
+    case category(String)
 
     var title: String {
         switch self {
@@ -31,6 +33,8 @@ enum Scope: Hashable {
         case .notOrganized: return "Not organized yet"
         case .largest: return "Largest plugins"
         case .folder(let path): return (path as NSString).lastPathComponent
+        case .format(let f): return f == .builtIn ? "Built into FL Studio" : "\(f.rawValue) plugins"
+        case .category(let c): return c
         }
     }
 }
@@ -63,6 +67,9 @@ struct ContentView: View {
     @State private var showProjects = false
     @State private var showFolderNames = false
     @State private var songsFor: Placement?
+    /// Finder-style selection: the row shift-selection extends from, and the row the arrow keys move.
+    @State private var anchor: Placement.ID?
+    @State private var cursor: Placement.ID?
     @State private var wide = true
     @AppStorage("appearance") private var appearance = "light"
 
@@ -78,6 +85,8 @@ struct ContentView: View {
         case .notOrganized: return !model.targets(p).allSatisfy(p.currentFolders.contains)
         case .largest: return (p.size ?? 0) >= largeSize
         case .folder(let path): return p.currentFolders.contains { $0 == path || $0.hasPrefix(path + "/") }
+        case .format(let f): return p.formats.contains(f)
+        case .category(let c): return p.categories.contains(c)
         }
     }
 
@@ -186,6 +195,7 @@ struct ContentView: View {
             Divider().overlay(Theme.hairline)
             titleRow
             Divider().overlay(Theme.hairline)
+            ScrollViewReader { proxy in
             ScrollView {
                 // The column header stays pinned at the top while the list scrolls.
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
@@ -199,6 +209,11 @@ struct ContentView: View {
                 .padding(.horizontal, 24)
                 .padding(.vertical, 20)
             }
+            .onChange(of: cursor) { id in
+                if let id { withAnimation(.easeOut(duration: 0.1)) { proxy.scrollTo(id) } }
+            }
+            }
+            .background(KeyCatcher(handler: handleKey))
             .overlay {
                 if model.busy && model.placements.isEmpty { ProgressView() }
             }
@@ -394,7 +409,9 @@ struct ContentView: View {
         ForEach(list) { p in
             PluginRow(placement: p, wide: wide, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
                       selected: selection.contains(p.id),
-                      toggle: { toggle(p.id) }, open: { model.editing = p }, showSongs: { songsFor = p })
+                      toggle: { toggle(p.id) }, click: { click(p.id, in: list) },
+                      open: { model.editing = p }, showSongs: { songsFor = p })
+                .id(p.id)
                 .contextMenu { menu(for: p.id) }
             Divider().overlay(Theme.hairline).padding(.leading, 45)
         }
@@ -429,7 +446,9 @@ struct ContentView: View {
             ForEach(list) { p in
                 PluginCard(placement: p, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
                            selected: selection.contains(p.id),
-                           toggle: { toggle(p.id) }, open: { model.editing = p }, showSongs: { songsFor = p })
+                           toggle: { toggle(p.id) }, click: { click(p.id, in: list) },
+                           open: { model.editing = p }, showSongs: { songsFor = p })
+                    .id(p.id)
                     .contextMenu { menu(for: p.id) }
             }
         }
@@ -459,6 +478,76 @@ struct ContentView: View {
 
     private func toggle(_ id: Placement.ID) {
         if selection.contains(id) { selection.remove(id) } else { selection.insert(id) }
+        anchor = id
+        cursor = id
+    }
+
+    // MARK: Finder-style selection
+
+    /// Click: select only this. ⌘-click: add or remove it. ⇧-click: select everything from the anchor to it.
+    private func click(_ id: Placement.ID, in list: [Placement]) {
+        // Take the keyboard from the search field so the arrow keys move through the list.
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        let flags = NSEvent.modifierFlags
+        if flags.contains(.shift), let anchor, let range = span(anchor, id, in: list) {
+            selection = flags.contains(.command) ? selection.union(range) : range
+            cursor = id
+        } else if flags.contains(.command) {
+            toggle(id)
+        } else {
+            selection = [id]
+            anchor = id
+            cursor = id
+        }
+    }
+
+    private func span(_ a: Placement.ID, _ b: Placement.ID, in list: [Placement]) -> Set<Placement.ID>? {
+        guard let i = list.firstIndex(where: { $0.id == a }), let j = list.firstIndex(where: { $0.id == b }) else { return nil }
+        return Set(list[min(i, j)...max(i, j)].map(\.id))
+    }
+
+    /// Keys, as in Finder: ↑↓ (←→ in grid) move, ⇧ extends, ⌘A selects all, Esc clears,
+    /// Return edits, Space shows the songs, ⌘⌫ removes from FL Studio's lists.
+    private func handleKey(_ event: NSEvent) -> Bool {
+        let list = rows
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        switch event.keyCode {
+        case 125, 126, 123, 124:   // down, up, left, right
+            if layout == .list && (event.keyCode == 123 || event.keyCode == 124) { return false }
+            guard !list.isEmpty else { return true }
+            let step = (event.keyCode == 125 || event.keyCode == 124) ? 1 : -1
+            let current = cursor.flatMap { id in list.firstIndex { $0.id == id } }
+            let next = current.map { max(0, min(list.count - 1, $0 + step)) } ?? (step > 0 ? 0 : list.count - 1)
+            let id = list[next].id
+            if flags.contains(.shift) {
+                if anchor == nil { anchor = cursor ?? id }
+                selection = span(anchor!, id, in: list) ?? [id]
+            } else {
+                selection = [id]
+                anchor = id
+            }
+            cursor = id
+            return true
+        case 0 where flags.contains(.command):   // ⌘A
+            selection = Set(list.map(\.id))
+            return true
+        case 53:   // Esc
+            selection.removeAll()
+            return true
+        case 36, 76:   // Return
+            if let id = cursor ?? selection.first, let p = list.first(where: { $0.id == id }) { model.editing = p }
+            return true
+        case 49:   // Space
+            if let id = cursor ?? selection.first, let p = list.first(where: { $0.id == id }), (p.projectCount ?? 0) > 0 {
+                songsFor = p
+            }
+            return true
+        case 51 where flags.contains(.command):   // ⌘⌫
+            if !selection.isEmpty { model.planRemoval(selection, mode: .presets) }
+            return true
+        default:
+            return false
+        }
     }
 
     // MARK: Footer
@@ -633,6 +722,20 @@ struct Sidebar: View {
             }
             .disabled(!model.sizesMeasured)
             .opacity(model.sizesMeasured ? 1 : 0.5)
+        case .formats:
+            if !model.sizesMeasured {
+                Text("Checking…").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+            }
+            ForEach(PluginFormat.allCases, id: \.self) { f in
+                if model.sizesMeasured, count(.format(f)) > 0 {
+                    row(f == .builtIn ? "Built into FL Studio" : f.rawValue, f.icon, .format(f))
+                }
+            }
+        case .categories:
+            ForEach(model.allCategories, id: \.self) { c in
+                if count(.category(c)) > 0 { row(c, Categories.icon(for: c), .category(c)) }
+            }
         case .folders:
             if model.tree.isEmpty {
                 Text("No folders yet").font(.system(size: 13)).foregroundStyle(Theme.muted)
@@ -678,13 +781,15 @@ struct Sidebar: View {
 
 /// A sidebar section that can be dragged to a new place and collapsed.
 enum SidebarPart: String, CaseIterable {
-    case library, usage, storage, folders
+    case library, usage, storage, formats, categories, folders
 
     var title: String {
         switch self {
         case .library: return "Library"
         case .usage: return "Usage"
         case .storage: return "Storage"
+        case .formats: return "Formats"
+        case .categories: return "Categories"
         case .folders: return "Your Effects folder"
         }
     }
@@ -925,6 +1030,7 @@ struct PluginRow: View {
     let inPlace: Bool
     let selected: Bool
     let toggle: () -> Void
+    let click: () -> Void
     let open: () -> Void
     let showSongs: () -> Void
     @State private var hovering = false
@@ -963,12 +1069,14 @@ struct PluginRow: View {
         .frame(height: 54)
         .background(
             RoundedRectangle(cornerRadius: 10)
-                .fill(selected ? Theme.accent.opacity(0.07) : (hovering ? Theme.rowHover : .clear))
+                .fill(selected ? Theme.accent.opacity(0.13) : (hovering ? Theme.rowHover : .clear))
         )
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onTapGesture(count: 2, perform: open)
-        .onTapGesture(perform: toggle)
+        .onTapGesture {
+            // Read the click count so a single click acts at once instead of waiting for a possible double-click.
+            if NSApp.currentEvent?.clickCount ?? 1 >= 2 { open() } else { click() }
+        }
     }
 }
 
@@ -977,6 +1085,7 @@ struct PluginCard: View {
     let inPlace: Bool
     let selected: Bool
     let toggle: () -> Void
+    let click: () -> Void
     let open: () -> Void
     let showSongs: () -> Void
     @State private var hovering = false
@@ -1016,8 +1125,10 @@ struct PluginCard: View {
         )
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onTapGesture(count: 2, perform: open)
-        .onTapGesture(perform: toggle)
+        .onTapGesture {
+            // Read the click count so a single click acts at once instead of waiting for a possible double-click.
+            if NSApp.currentEvent?.clickCount ?? 1 >= 2 { open() } else { click() }
+        }
     }
 }
 
@@ -1153,5 +1264,67 @@ struct SongRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(song.project) }
+    }
+}
+
+extension PluginFormat {
+    var icon: String {
+        switch self {
+        case .vst3: return "cube"
+        case .au: return "waveform.path"
+        case .vst: return "cube.transparent"
+        case .clap: return "hands.clap"
+        case .aax: return "slider.vertical.3"
+        case .builtIn: return "app.badge"
+        }
+    }
+}
+
+extension Categories {
+    static func icon(for category: String) -> String {
+        switch category {
+        case "Dynamics": return "waveform.path.ecg"
+        case "EQ": return "slider.horizontal.3"
+        case "Reverb": return "dot.radiowaves.left.and.right"
+        case "Delay": return "repeat"
+        case "Modulation": return "waveform"
+        case "Harmonic": return "flame"
+        case "Pitch Shift": return "music.note"
+        case "Sound Field": return "headphones"
+        case "Noise Reduction": return "speaker.slash"
+        case "DeEss": return "mouth"
+        case "Meter": return "gauge.medium"
+        default: return "square.stack"
+        }
+    }
+}
+
+/// Receives key presses for the plugin list while the main window is in front and no text field
+/// or sheet has the keyboard.
+struct KeyCatcher: NSViewRepresentable {
+    let handler: (NSEvent) -> Bool
+
+    final class Coordinator {
+        var handler: (NSEvent) -> Bool = { _ in false }
+        var monitor: Any?
+        deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        let coordinator = context.coordinator
+        coordinator.handler = handler
+        coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak view] event in
+            guard let window = view?.window, event.window === window, window.isKeyWindow,
+                  window.attachedSheet == nil, !(window.firstResponder is NSText) else { return event }
+            return coordinator.handler(event) ? nil : event
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.handler = handler
     }
 }

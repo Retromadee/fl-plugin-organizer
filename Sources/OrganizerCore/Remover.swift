@@ -99,18 +99,45 @@ public enum Remover {
     /// Disk space of each plugin's own files, every format (VST3, AU, VST, CLAP, AAX) together.
     /// Plugins whose files are shared (Waves' WaveShell) or built into FL Studio are left out.
     public static func sizes(of placements: [Placement]) -> [String: Int64] {
+        measure(placements).compactMapValues(\.size)
+    }
+
+    public struct Measurement: Sendable {
+        public var size: Int64?
+        public var formats: Set<PluginFormat> = []
+    }
+
+    /// Size and installed formats of each plugin. Pass `installedEffects` (Plugin database/Installed/Effects)
+    /// so formats FL Studio knows about count too, such as the AU of a Waves plugin.
+    public static func measure(_ placements: [Placement], installedEffects: URL? = nil) -> [String: Measurement] {
         let installed = installedBundles(includeAAX: true)
-        var results = [Int64?](repeating: nil, count: placements.count)
+        let known = installedEffects.map(ScanIndex.identifiers(installedEffects:)) ?? [:]
+        let hasWavesAAX = installed.contains {
+            $0.pathExtension.lowercased() == "aaxplugin" && $0.lastPathComponent.lowercased().hasPrefix("waveshell")
+        }
+        var results = [Measurement](repeating: Measurement(), count: placements.count)
         results.withUnsafeMutableBufferPointer { slots in
             let slots = slots
             DispatchQueue.concurrentPerform(iterations: placements.count) { i in
-                let u = pluginBundles(for: placements[i], all: placements, includeAAX: true, installed: installed)
-                guard !u.bundles.isEmpty else { return }
-                slots[i] = diskSize(u.bundles)
+                let p = placements[i]
+                var m = Measurement()
+                if let path = p.entry.pluginPath, !path.hasPrefix("/") {
+                    m.formats = [.builtIn]
+                    slots[i] = m
+                    return
+                }
+                let u = pluginBundles(for: p, all: placements, includeAAX: true, installed: installed)
+                if !u.bundles.isEmpty { m.size = diskSize(u.bundles) }
+                var files = u.bundles.map(\.lastPathComponent)
+                files += known[p.entry.name.lowercased()]?.files ?? []
+                if let path = p.entry.pluginPath { files.append(path) }
+                m.formats = Set(files.compactMap { PluginFormat(fileExtension: ($0 as NSString).pathExtension) })
+                if hasWavesAAX, files.contains(where: { $0.lowercased().contains("waveshell") }) { m.formats.insert(.aax) }
+                slots[i] = m
             }
         }
-        var out: [String: Int64] = [:]
-        for (i, size) in results.enumerated() { if let size { out[placements[i].id] = size } }
+        var out: [String: Measurement] = [:]
+        for (i, m) in results.enumerated() { out[placements[i].id] = m }
         return out
     }
 

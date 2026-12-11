@@ -67,6 +67,24 @@ public struct Placement: Identifiable, Hashable, Sendable {
     /// Disk space of the plugin's own files in every format (nil until measured, or when shared).
     public var size: Int64?
     public var sizeMeasured = false
+    /// Formats installed on this Mac (filled in with the size).
+    public var formats: Set<PluginFormat> = []
+}
+
+/// A plugin format, from its file extension.
+public enum PluginFormat: String, CaseIterable, Hashable, Sendable {
+    case vst3 = "VST3", au = "AU", vst = "VST", clap = "CLAP", aax = "AAX", builtIn = "FL Studio"
+
+    public init?(fileExtension ext: String) {
+        switch ext.lowercased() {
+        case "vst3": self = .vst3
+        case "component": self = .au
+        case "vst": self = .vst
+        case "clap": self = .clap
+        case "aaxplugin": self = .aax
+        default: return nil
+        }
+    }
 }
 
 /// A folder inside FL Studio's Effects folder, for showing the current layout.

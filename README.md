@@ -1,8 +1,8 @@
-# FL Plugin Organizer
+# Plugin Organizer
 
 Sort your FL Studio effect plugins into folders **by category** and **by manufacturer**, the way Pro Tools lists them.
 
-![FL Plugin Organizer](docs/screenshot.png)
+![Plugin Organizer](docs/screenshot.png)
 
 FL Studio's effect list is one long alphabetical pile. This macOS app adds two folders to it:
 
@@ -27,8 +27,8 @@ Channel strips can sit in more than one category, as they do in Pro Tools (e.g. 
 
 ## Download
 
-1. Go to [**Releases**](../../releases/latest) and download `FL-Plugin-Organizer-macOS.zip`.
-2. Unzip it and drag **FL Plugin Organizer** into Applications.
+1. Go to [**Releases**](../../releases/latest) and download `Plugin-Organizer.dmg`.
+2. Open it and drag **Plugin Organizer** onto the Applications shortcut.
 3. The first time, **right-click the app → Open → Open**. It isn't notarized by Apple, so a plain double-click shows a warning.
 
 Requires macOS 13 Ventura or newer, on Apple silicon or Intel.
@@ -77,6 +77,21 @@ Select one or more plugins (⌘-click or ⇧-click), then right-click or use **R
   - Plugins in the system folder ask for your password.
 
 You always see the exact list of files first. Everything goes to the **Trash**, so you can undo it: open the Trash, select the files and choose **Put Back**.
+
+### Find your way around
+
+The sidebar has **Formats** (VST3, AU, VST, CLAP, AAX, and plugins built into FL Studio) and **Categories**, as well as your Effects folder. Drag a section's title to put the sections in any order, and click a title to collapse it.
+
+The list works like Finder:
+
+| Do this | To |
+|---|---|
+| Click / ⌘-click / ⇧-click | Select one / add to the selection / select a range |
+| ↑ ↓ (and ← → in Grid), with ⇧ to extend | Move through the list |
+| ⌘A, Esc | Select all, clear the selection |
+| Return or double-click | Edit the plugin |
+| Space | See the songs that use it |
+| ⌘⌫ | Remove from FL Studio's lists |
 
 ### Your own folder names
 
@@ -135,7 +150,7 @@ Needs Swift 5.9+ (Xcode or the Command Line Tools).
 ```sh
 git clone https://github.com/Retromadee/fl-plugin-organizer.git
 cd fl-plugin-organizer
-./scripts/build-app.sh        # → dist/FL Plugin Organizer.app and dist/fl-organize
+./scripts/build-app.sh        # → dist/Plugin Organizer.app and dist/fl-organize
 swift run selftest            # tests that need no Xcode
 swift test                    # full test suite (needs Xcode; runs on GitHub)
 ```

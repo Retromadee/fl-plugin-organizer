@@ -69,7 +69,7 @@ func snapshot(_ dir: URL) -> [String: Data] {
     return out
 }
 
-print("FL Plugin Organizer self-test\n")
+print("Plugin Organizer self-test\n")
 
 test("reads vendor and plugin path from .fst") {
     let db = try makeDatabase()
@@ -382,9 +382,25 @@ test("project folders found by Spotlight are grouped") {
         "/Users/a/Music/Logic/Beat.logicx",
         "/Users/a/Library/Caches/x.flp",
         "/Volumes/SSD/Projects/2024/Hit.flp",
+        "/Users/a/Music/Prod-Packs/Afro House/Demo.als",
+        "/Users/a/Music/Sample Packs/X/Demo.flp",
+        "/Users/a/Music/Loose Song.flp",
     ], home: "/Users/a")
     check(roots.map(\.path) == ["/Users/a/Documents/Mixes", "/Users/a/Music/Logic", "/Volumes/SSD/Projects"],
-          "grouped roots, got \(roots.map(\.path))")
+          "grouped roots, sample-pack demos skipped, got \(roots.map(\.path))")
+}
+
+test("plugin formats") {
+    check(PluginFormat(fileExtension: "component") == .au, "AU")
+    check(PluginFormat(fileExtension: "VST3") == .vst3, "VST3")
+    check(PluginFormat(fileExtension: "aaxplugin") == .aax, "AAX")
+    check(PluginFormat(fileExtension: "dylib") == nil, "not a plugin")
+    let db = try makeDatabase()
+    let options = OrganizerOptions(databaseURL: db)
+    let placements = try Organizer.scan(options)
+    let measured = Remover.measure(placements, installedEffects: options.installedEffectsURL)
+    let proQ = placements.first { $0.entry.name == "Pro-Q 4" }!
+    check(measured[proQ.id]?.formats.contains(.vst3) == true, "VST3 known from FL Studio's scan")
 }
 
 test("plugin size") {

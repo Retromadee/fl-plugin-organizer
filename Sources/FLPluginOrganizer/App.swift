@@ -7,7 +7,7 @@ struct FLPluginOrganizerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
     var body: some Scene {
-        WindowGroup("FL Plugin Organizer") {
+        WindowGroup("Plugin Organizer") {
             ContentView()
                 .frame(minWidth: 1080, minHeight: 640)
         }
@@ -122,6 +122,7 @@ final class ViewModel: ObservableObject {
                 case .success(let p):
                     self.placements = p
                     self.scanUsage()
+                    self.autoFindProjectFoldersOnce()
                     self.measureSizes()
                     let todo = self.missing.count
                     self.status = todo == 0
@@ -191,8 +192,17 @@ final class ViewModel: ObservableObject {
     @Published var songsPerDAW: [DAW: Int] = [:]
     @Published var findingProjects = false
 
+    /// The first time the app runs, adds project folders of every music app it can find,
+    /// so Pro Tools, Logic and Ableton songs count without setting anything up.
+    func autoFindProjectFoldersOnce() {
+        let key = "didAutoFindProjectFolders"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        findProjectFolders(quiet: true)
+    }
+
     /// Uses Spotlight to find folders with projects from any supported music app.
-    func findProjectFolders() {
+    func findProjectFolders(quiet: Bool = false) {
         findingProjects = true
         Task.detached(priority: .userInitiated) {
             let found = UsageScanner.findProjectFolders()
@@ -203,11 +213,12 @@ final class ViewModel: ObservableObject {
                     !existing.contains { url.path == $0 || url.path.hasPrefix($0 + "/") }
                 }
                 if new.isEmpty {
-                    self.errorMessage = "No new project folders found."
+                    if !quiet { self.errorMessage = "No new project folders found." }
                 } else {
                     // A found folder that contains one already listed replaces it.
                     self.projectFolders.removeAll { old in new.contains { old.path.hasPrefix($0.path + "/") } }
                     self.projectFolders += new
+                    self.scanUsage()
                 }
             }
         }
@@ -221,12 +232,15 @@ final class ViewModel: ObservableObject {
 
     func measureSizes() {
         let placements = self.placements
+        let installed = options?.installedEffectsURL
         sizesMeasured = false
         Task.detached(priority: .utility) {
-            let sizes = Remover.sizes(of: placements)
+            let measured = Remover.measure(placements, installedEffects: installed)
             await MainActor.run {
                 for i in self.placements.indices {
-                    self.placements[i].size = sizes[self.placements[i].id]
+                    let m = measured[self.placements[i].id]
+                    self.placements[i].size = m?.size
+                    self.placements[i].formats = m?.formats ?? []
                     self.placements[i].sizeMeasured = true
                 }
                 self.sizesMeasured = true
