@@ -80,7 +80,9 @@ Two columns then fill in:
 - **Used in:** how many songs use the plugin. Click the number to see the songs, grouped by app. Autosaves and backups count as part of their song, not as extra songs.
 - **Last used:** when you last saved a song that uses it.
 
-In the sidebar, **Most used**, **Rarely used** and **Never used** filter the list, and **DAWs** shows the plugins used in each app.
+In the sidebar, **Most used**, **Rarely used** and **Not in any project** filter the list, and **DAWs** shows the plugins used in each app.
+
+**Not in any project** means the plugin wasn't found in the projects the app can read. Projects stored only in iCloud and not downloaded to your Mac aren't read, and neither are projects in folders you haven't added.
 
 ## 6. See what takes space
 

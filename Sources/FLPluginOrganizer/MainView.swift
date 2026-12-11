@@ -29,7 +29,7 @@ enum Scope: Hashable {
         case .all: return "All plugins"
         case .mostUsed: return "Most used"
         case .rarelyUsed: return "Rarely used"
-        case .neverUsed: return "Never used"
+        case .neverUsed: return "Not in any project"
         case .needsCheck: return "Needs a check"
         case .largest: return "Largest plugins"
         case .folder(let path): return (path as NSString).lastPathComponent
@@ -760,7 +760,7 @@ struct Sidebar: View {
             Group {
                 row("Most used", "flame", .mostUsed)
                 row("Rarely used", "tortoise", .rarelyUsed)
-                row("Never used", "moon.zzz", .neverUsed)
+                row("Not in any project", "moon.zzz", .neverUsed).help("Not found in the projects in your Project folders. Projects kept only in iCloud aren't read.")
             }
             .disabled(!model.usageScanned)
             .opacity(model.usageScanned ? 1 : 0.5)
@@ -1117,7 +1117,7 @@ struct UsageText: View {
     var body: some View {
         switch placement.projectCount {
         case nil: Text("…").foregroundStyle(Theme.faint)
-        case 0?: Text("Never").foregroundStyle(Theme.muted).help("Not found in any of your projects")
+        case 0?: Text("None").foregroundStyle(Theme.muted).help("Not found in the projects in your Project folders")
         case let n?:
             Button(action: { onShow?() }) {
                 Text(n == 1 ? "1 song" : "\(n) songs")
