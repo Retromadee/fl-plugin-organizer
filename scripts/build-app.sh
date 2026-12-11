@@ -48,11 +48,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# Extended attributes would end up in the zip as ._ files and break the signature.
+xattr -cr "$APP" "$DIST/fl-organize"
+
 # Ad-hoc signature: runs locally; downloaders need right-click > Open the first time.
 codesign --force --deep --sign - "$APP"
 codesign --force --sign - "$DIST/fl-organize"
 
-(cd "$DIST" && ditto -c -k --keepParent "$APP_NAME.app" "FL-Plugin-Organizer-macOS.zip" \
+(cd "$DIST" && ditto -c -k --norsrc --noextattr --keepParent "$APP_NAME.app" "FL-Plugin-Organizer-macOS.zip" \
     && zip -q "fl-organize-macOS.zip" fl-organize)
 echo "Built:"
 ls -1 "$DIST"
