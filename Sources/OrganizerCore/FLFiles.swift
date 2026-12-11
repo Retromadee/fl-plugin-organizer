@@ -90,6 +90,41 @@ struct ScanIndex {
         }
     }
 
+    /// Every way a plugin can appear in a project, across its formats (VST3, VST, AU, CLAP).
+    struct Identifiers {
+        var files = Set<String>()   // plugin file names (VST3 / VST / CLAP)
+        var names = Set<String>()   // internal names and AU codes, lowercased
+    }
+
+    /// Plugin name (lowercased) -> identifiers of all its installed formats.
+    static func identifiers(installedEffects: URL) -> [String: Identifiers] {
+        var out: [String: Identifiers] = [:]
+        let fm = FileManager.default
+        guard let walker = fm.enumerator(at: installedEffects, includingPropertiesForKeys: nil) else { return out }
+        let wordLike = try! NSRegularExpression(pattern: #"^[A-Za-z0-9][A-Za-z0-9 ._+&()'#-]{3,}$"#)
+        for case let nfo as URL in walker where nfo.pathExtension.lowercased() == "nfo" {
+            let info = NFO.parse(nfo)
+            let name = (info["ps_name"] ?? nfo.deletingPathExtension().lastPathComponent).lowercased()
+            var ids = out[name] ?? Identifiers()
+            ids.names.insert(name)
+            if let file = info["ps_file_filename_0"], file.hasPrefix("/") { ids.files.insert(fileKey(file)) }
+            let vendor = info["ps_file_vendorname_0"]?.lowercased()
+            let fst = nfo.deletingPathExtension().appendingPathExtension("fst")
+            for s in FST.strings(fst) where !s.contains("/") && !s.hasPrefix("FL") {
+                let range = NSRange(s.startIndex..., in: s)
+                guard wordLike.firstMatch(in: s, range: range) != nil,
+                      s.range(of: #"^[0-9.]+$"#, options: .regularExpression) == nil else { continue }
+                let lower = s.lowercased()
+                guard lower != vendor else { continue }
+                ids.names.insert(lower)
+                // Text in presets ends with a length byte, e.g. "Pro-Q 48".
+                ids.names.insert(String(lower.dropLast()))
+            }
+            out[name] = ids
+        }
+        return out
+    }
+
     static func fileKey(_ path: String) -> String {
         (path as NSString).lastPathComponent.lowercased()
     }

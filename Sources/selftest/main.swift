@@ -238,5 +238,93 @@ test("helpful errors") {
     }
 }
 
+test("usage counts songs, not autosaves") {
+    let db = try makeDatabase()
+    let fm = FileManager.default
+    let projects = db.deletingLastPathComponent().appendingPathComponent("Projects")
+    try fm.createDirectory(at: projects.appendingPathComponent("Backup"), withIntermediateDirectories: true)
+    // Third-party plugin: stored like a preset (name + path). FL plugin: UTF-16 name.
+    var song = Data("FLhd\u{0}FLdt\u{0}\u{11}FabFilter Pro-Q 47\u{0}/Library/Audio/Plug-Ins/VST3/FabFilter Pro-Q 4.vst38\u{0}".utf8)
+    song.append("Fruity Limiter".data(using: .utf16LittleEndian)!)
+    try song.write(to: projects.appendingPathComponent("My Song.flp"))
+    try song.write(to: projects.appendingPathComponent("Backup/My Song (autosaved on 1-12-26 at 1h09)_2.flp"))
+    try Data("FLhd\u{0}nothing here\u{0}".utf8).write(to: projects.appendingPathComponent("Empty Song.flp"))
+
+    check(UsageScanner.songName(URL(fileURLWithPath: "/x/saydam (autosaved on 14-11-26 at 20h01)_2.flp")) == "saydam",
+          "autosave name")
+    check(UsageScanner.songCount(in: [projects]) == 2, "two songs, autosave grouped")
+
+    var placements = try Organizer.scan(OrganizerOptions(databaseURL: db))
+    let usage = UsageScanner.scan(folders: [projects], placements: placements)
+    let byName = Dictionary(uniqueKeysWithValues: placements.map { ($0.entry.name, usage[$0.id]!) })
+    check(byName["Pro-Q 4"]?.projects == 1, "Pro-Q 4 used in 1 song (autosave not double-counted)")
+    check(byName["Pro-Q 4"]?.lastUsed != nil, "last used date")
+    check(byName["Zork 9000"]?.projects == 0, "unused plugin")
+
+    // A file shared by many plugins (WaveShell) must not count as all of them.
+    placements = placements.map { p in
+        var e = p
+        e = Placement(entry: PluginEntry(name: p.entry.name, fst: p.entry.fst, companions: p.entry.companions,
+                                         vendor: p.entry.vendor,
+                                         pluginPath: "/Library/Audio/Plug-Ins/VST3/WaveShell1-VST3 16.0.vst3"),
+                      manufacturer: p.manufacturer, categories: p.categories,
+                      manufacturerBasis: p.manufacturerBasis, categoryBasis: p.categoryBasis)
+        return e
+    }
+    try Data("x\u{0}/Library/Audio/Plug-Ins/VST3/WaveShell1-VST3 16.0.vst3\u{0}".utf8)
+        .write(to: projects.appendingPathComponent("Waves Song.flp"))
+    let shared = UsageScanner.scan(folders: [projects], placements: placements)
+    let sharedHits = placements.filter { (shared[$0.id]?.projects ?? 0) > 0 }.map(\.entry.name)
+    check(sharedHits.isEmpty, "shell path alone matches nobody, got \(sharedHits)")
+}
+
+test("removal finds the right files and refuses shared bundles") {
+    let db = try makeDatabase()
+    let fm = FileManager.default
+    let effects = db.appendingPathComponent("Effects")
+    let options = OrganizerOptions(databaseURL: db)
+    _ = try Organizer.apply(try Organizer.scan(options), options: options)
+    let placements = try Organizer.scan(options)
+    let proQ = placements.first { $0.entry.name == "Pro-Q 4" }!
+    let files = Remover.presetFiles(for: proQ, effects: effects)
+    check(files.count == 3, "root + category + manufacturer copies, got \(files.count)")
+    check(files.allSatisfy { $0.lastPathComponent == "Pro-Q 4.fst" }, "only this plugin's files")
+    check(files.allSatisfy { fm.fileExists(atPath: $0.path) }, "files exist")
+
+    let shell = Placement(entry: PluginEntry(name: "C4 Stereo", fst: proQ.entry.fst, companions: [], vendor: "Waves",
+                                             pluginPath: "/Library/Audio/Plug-Ins/VST3/WaveShell1-VST3 16.0.vst3"),
+                          manufacturer: "Waves", categories: ["Dynamics"], manufacturerBasis: .known, categoryBasis: .known)
+    check(Remover.pluginBundles(for: shell, all: [shell]).blocked != nil, "WaveShell refused")
+    let native = Placement(entry: PluginEntry(name: "Fruity Limiter", fst: proQ.entry.fst, companions: [], vendor: "Image-Line",
+                                              pluginPath: "%FLPath%/Plugins/Fruity/Effects/Fruity Limiter/x.dylib"),
+                           manufacturer: "Image-Line", categories: ["Dynamics"], manufacturerBasis: .known, categoryBasis: .known)
+    check(Remover.pluginBundles(for: native, all: [native]).blocked == "Built into FL Studio", "stock plugin refused")
+    check(!Remover.pluginRoots.contains { $0.path.contains("Avid") }, "Pro Tools AAX folder never searched")
+}
+
+test("AU and VST3 versions count as the same plugin") {
+    let db = try makeDatabase()
+    let fm = FileManager.default
+    // FL Studio's scan of the AU version: a component code and a different internal name.
+    let au = db.appendingPathComponent("Installed/Effects/AudioUnit")
+    try fm.createDirectory(at: au, withIntermediateDirectories: true)
+    try Data("FLhd\u{0}FLdt\u{0}11.5.5\u{0}FbaFfmuap4QF\u{0}Pro-Q 48\u{0}FabFilter\u{0}".utf8)
+        .write(to: au.appendingPathComponent("Pro-Q 4.fst"))
+    try "ps_name=Pro-Q 4\nps_file_vendorname_0=FabFilter\n".write(to: au.appendingPathComponent("Pro-Q 4.nfo"),
+                                                                   atomically: true, encoding: .utf8)
+    let projects = db.deletingLastPathComponent().appendingPathComponent("Projects")
+    try fm.createDirectory(at: projects, withIntermediateDirectories: true)
+    // A song that only uses the AU version.
+    try Data("FLhd\u{0}junk\u{0}FbaFfmuap4QF\u{0}Pro-Q 48\u{0}".utf8).write(to: projects.appendingPathComponent("AU Song.flp"))
+
+    let options = OrganizerOptions(databaseURL: db)
+    let placements = try Organizer.scan(options)
+    let withFormats = UsageScanner.scan(folders: [projects], placements: placements, installedEffects: options.installedEffectsURL)
+    let proQ = placements.first { $0.entry.name == "Pro-Q 4" }!
+    check(withFormats[proQ.id]?.projects == 1, "AU song counts for Pro-Q 4")
+    let zork = placements.first { $0.entry.name == "Zork 9000" }!
+    check(withFormats[zork.id]?.projects == 0, "no false match")
+}
+
 print("\n\(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

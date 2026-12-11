@@ -1,0 +1,791 @@
+import Foundation
+import OrganizerCore
+import SwiftUI
+
+/// Sortable text for the plugin list.
+extension Placement {
+    var name: String { entry.name }
+    var categoryText: String { categories.joined(separator: ", ") }
+    var basisText: String { categoryBasis.title }
+}
+
+let dateFormat: DateFormatter = {
+    let f = DateFormatter()
+    f.dateFormat = "d MMM yyyy"
+    return f
+}()
+
+/// What the sidebar has selected.
+enum Scope: Hashable {
+    case all, mostUsed, rarelyUsed, neverUsed, needsCheck
+    case folder(String)
+
+    var title: String {
+        switch self {
+        case .all: return "All plugins"
+        case .mostUsed: return "Most used"
+        case .rarelyUsed: return "Rarely used"
+        case .neverUsed: return "Never used"
+        case .needsCheck: return "Needs a check"
+        case .folder(let path): return (path as NSString).lastPathComponent
+        }
+    }
+}
+
+enum SortKey: String, CaseIterable {
+    case name = "Plugin", maker = "Manufacturer", category = "Category", usage = "Used in", lastUsed = "Last used", status = "Status"
+}
+
+enum Layout { case list, grid }
+
+struct ContentView: View {
+    @StateObject private var model = ViewModel()
+    @State private var search = ""
+    @State private var selection = Set<Placement.ID>()
+    @State private var scope: Scope = .all
+    @State private var sortKey: SortKey = .name
+    @State private var ascending = true
+    @State private var layout: Layout = .list
+    @State private var showSidebar = true
+    @State private var showProjects = false
+    @State private var showFolderNames = false
+    @State private var wide = true
+    @AppStorage("appearance") private var appearance = "light"
+
+    // MARK: Data for the current view
+
+    private func inScope(_ p: Placement, _ scope: Scope) -> Bool {
+        switch scope {
+        case .all: return true
+        case .mostUsed: return (p.projectCount ?? 0) >= 10
+        case .rarelyUsed: return (1...2).contains(p.projectCount ?? -1)
+        case .neverUsed: return p.projectCount == 0
+        case .needsCheck: return p.categoryBasis == .fallback || p.manufacturer == "Unknown"
+        case .folder(let path): return p.currentFolders.contains { $0 == path || $0.hasPrefix(path + "/") }
+        }
+    }
+
+    private func count(_ scope: Scope) -> Int { model.placements.filter { inScope($0, scope) }.count }
+
+    private var rows: [Placement] {
+        var list = model.placements.filter { inScope($0, scope) }
+        if !search.isEmpty {
+            list = list.filter {
+                $0.name.localizedCaseInsensitiveContains(search)
+                    || $0.manufacturer.localizedCaseInsensitiveContains(search)
+                    || $0.categoryText.localizedCaseInsensitiveContains(search)
+            }
+        }
+        let inPlace = { (p: Placement) in model.targets(p).allSatisfy(p.currentFolders.contains) }
+        list.sort { a, b in
+            let order: ComparisonResult
+            switch sortKey {
+            case .name: order = a.name.localizedStandardCompare(b.name)
+            case .maker: order = a.manufacturer.localizedStandardCompare(b.manufacturer)
+            case .category: order = a.categoryText.localizedStandardCompare(b.categoryText)
+            case .usage: order = compare(a.projectCount ?? -1, b.projectCount ?? -1)
+            case .lastUsed: order = compare(a.lastUsed ?? .distantPast, b.lastUsed ?? .distantPast)
+            case .status: order = compare(inPlace(a) ? 1 : 0, inPlace(b) ? 1 : 0)
+            }
+            if order == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
+            return ascending ? order == .orderedAscending : order == .orderedDescending
+        }
+        return list
+    }
+
+    private func compare<T: Comparable>(_ a: T, _ b: T) -> ComparisonResult {
+        a < b ? .orderedAscending : (a > b ? .orderedDescending : .orderedSame)
+    }
+
+    private var allNodes: [FolderNode] {
+        func walk(_ nodes: [FolderNode]) -> [FolderNode] { nodes.flatMap { [$0] + walk($0.children ?? []) } }
+        return walk(model.tree)
+    }
+
+    /// Folders shown as cards: the selected folder's subfolders, or the top level.
+    private var cardFolders: [FolderNode] {
+        if case .folder(let path) = scope {
+            return allNodes.first { $0.path == path }?.children ?? []
+        }
+        return scope == .all ? model.tree : []
+    }
+
+    // MARK: Body
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if showSidebar {
+                Sidebar(model: model, scope: $scope, count: count, showSidebar: $showSidebar,
+                        showProjects: $showProjects, showFolderNames: $showFolderNames)
+                    .frame(width: 256)
+                    .transition(.move(edge: .leading))
+            }
+            panel
+                .padding(.vertical, 10)
+                .padding(.trailing, 10)
+                .padding(.leading, showSidebar ? 0 : 10)
+        }
+        .background(Theme.canvas.ignoresSafeArea())
+        .foregroundStyle(Theme.ink)
+        .preferredColorScheme(appearance == "light" ? .light : (appearance == "dark" ? .dark : nil))
+        .onAppear { model.scan() }
+        .onChange(of: scope) { _ in selection.removeAll() }
+        .sheet(item: $model.editing) { placement in
+            EditSheet(placement: placement, categories: model.allCategories) { maker, cats in
+                model.save(placement, manufacturer: maker, categories: cats)
+            }
+        }
+        .sheet(item: $model.removalPlan) { plan in
+            RemoveSheet(plan: plan) { model.performRemoval(plan); selection.removeAll() }
+        }
+        .sheet(isPresented: $showProjects) { ProjectFoldersSheet(model: model) }
+        .sheet(isPresented: $showFolderNames) {
+            FolderNamesSheet(category: $model.categoryFolderName, manufacturer: $model.manufacturerFolderName) {
+                model.scan()
+            }
+        }
+        .alert("Heads up", isPresented: Binding(
+            get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }
+        )) {
+            Button("OK") { model.errorMessage = nil }
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+    }
+
+    private var panel: some View {
+        VStack(spacing: 0) {
+            topBar
+            Divider().overlay(Theme.hairline)
+            titleRow
+            Divider().overlay(Theme.hairline)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    if !cardFolders.isEmpty { folderCards }
+                    if layout == .list { listView } else { gridView }
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 20)
+            }
+            .overlay {
+                if model.busy && model.placements.isEmpty { ProgressView() }
+            }
+            footer
+        }
+        .background(GeometryReader { g in
+            Color.clear.onAppear { wide = g.size.width > 960 }
+                .onChange(of: g.size.width) { wide = $0 > 960 }
+        })
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.04), radius: 10, y: 2)
+    }
+
+    // MARK: Breadcrumb bar
+
+    private var crumbs: [(title: String, scope: Scope)] {
+        var out: [(String, Scope)] = [("Effects", .all)]
+        switch scope {
+        case .all: break
+        case .folder(let path):
+            var built = ""
+            for part in path.split(separator: "/") {
+                built += built.isEmpty ? String(part) : "/" + part
+                out.append((String(part), .folder(built)))
+            }
+        default: out.append((scope.title, scope))
+        }
+        return out
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            if !showSidebar {
+                Button { withAnimation(.easeOut(duration: 0.2)) { showSidebar = true } } label: {
+                    Image(systemName: "sidebar.left")
+                }
+                .buttonStyle(.plain).foregroundStyle(Theme.muted)
+                .help("Show sidebar")
+                .padding(.leading, 64)
+            }
+            Image(systemName: "doc.on.doc").foregroundStyle(Theme.muted)
+            ForEach(Array(crumbs.enumerated()), id: \.offset) { i, crumb in
+                if i > 0 { Circle().fill(Theme.faint).frame(width: 3, height: 3) }
+                Button(crumb.title) { scope = crumb.scope }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(i == crumbs.count - 1 ? Theme.ink : Theme.muted)
+                    .fontWeight(i == crumbs.count - 1 ? .medium : .regular)
+            }
+            Spacer(minLength: 16)
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
+                TextField("Search plugins", text: $search).textFieldStyle(.plain)
+                if !search.isEmpty {
+                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).foregroundStyle(Theme.faint)
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .frame(width: 220)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Theme.chip))
+        }
+        .font(.system(size: 13.5))
+        .padding(.horizontal, 22)
+        .frame(height: 54)
+    }
+
+    // MARK: Title row
+
+    private var titleRow: some View {
+        HStack(spacing: 14) {
+            Text(scope.title).font(.system(size: 21, weight: .semibold))
+            Rectangle().fill(Theme.hairline).frame(width: 1, height: 18)
+            HStack(spacing: 2) {
+                layoutButton(.list, "List View", "list.bullet")
+                layoutButton(.grid, "Grid", "square.grid.2x2.fill")
+            }
+            Spacer()
+            Picker("Show", selection: $model.source) {
+                ForEach(SourceMode.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            Menu {
+                Toggle("Move loose presets into “Default”", isOn: $model.moveOriginals)
+                    .disabled(model.source != .favorites)
+                Toggle("Replace existing copies", isOn: $model.overwrite)
+                Divider()
+                Button("Folder names…") { showFolderNames = true }
+                Button("Project folders…") { showProjects = true }
+                Button("Choose plugin database…") { model.chooseDatabase() }
+                Picker("Appearance", selection: $appearance) {
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                    Text("Match system").tag("system")
+                }
+                Divider()
+                Button("Undo last run") { model.undo() }.disabled(!model.canUndo || model.busy)
+                Button("Show in Finder") { model.reveal() }.disabled(model.databaseURL == nil)
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .help("Options")
+        }
+        .padding(.horizontal, 24)
+        .frame(height: 64)
+    }
+
+    private func layoutButton(_ value: Layout, _ title: String, _ icon: String) -> some View {
+        Button { layout = value } label: {
+            Label(title, systemImage: icon)
+                .font(.system(size: 13.5, weight: .medium))
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .foregroundStyle(layout == value ? Theme.ink : Theme.muted)
+                .background(RoundedRectangle(cornerRadius: 9).fill(layout == value ? Theme.chip : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Folder cards
+
+    private var folderCards: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Text("Folders").font(.system(size: 15, weight: .semibold))
+                Text("\(cardFolders.count)").font(.system(size: 15)).foregroundStyle(Theme.muted)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(cardFolders) { node in
+                        FolderCard(node: node) { scope = .folder(node.path) }
+                    }
+                }
+                .padding(.vertical, 6).padding(.horizontal, 2)
+            }
+        }
+    }
+
+    // MARK: List
+
+    private var listView: some View {
+        let list = rows
+        let allSelected = !list.isEmpty && list.allSatisfy { selection.contains($0.id) }
+        let someSelected = list.contains { selection.contains($0.id) }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Text("Plugins").font(.system(size: 15, weight: .semibold))
+                Text("\(list.count)").font(.system(size: 15)).foregroundStyle(Theme.muted)
+            }
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    CheckBox(state: allSelected ? .on : (someSelected ? .mixed : .off)) {
+                        if someSelected { list.forEach { selection.remove($0.id) } }
+                        else { list.forEach { selection.insert($0.id) } }
+                    }
+                    header(.name).frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
+                    header(.maker).frame(width: Columns.maker, alignment: .leading)
+                    header(.category).frame(width: Columns.category, alignment: .leading)
+                    header(.usage).frame(width: Columns.usage, alignment: .leading)
+                    if wide { header(.lastUsed).frame(width: Columns.lastUsed, alignment: .leading) }
+                    header(.status).frame(width: Columns.status, alignment: .leading)
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.rowHover))
+
+                if list.isEmpty {
+                    emptyState.padding(.vertical, 40)
+                }
+                LazyVStack(spacing: 0) {
+                    ForEach(list) { p in
+                        PluginRow(placement: p, wide: wide, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
+                                  selected: selection.contains(p.id),
+                                  toggle: { toggle(p.id) }, open: { model.editing = p })
+                            .contextMenu { menu(for: p.id) }
+                        Divider().overlay(Theme.hairline).padding(.leading, 45)
+                    }
+                }
+            }
+        }
+    }
+
+    private func header(_ key: SortKey) -> some View {
+        Button {
+            if sortKey == key { ascending.toggle() } else { sortKey = key; ascending = key != .usage && key != .lastUsed }
+        } label: {
+            HStack(spacing: 4) {
+                Text(key.rawValue)
+                Image(systemName: sortKey == key ? (ascending ? "chevron.up" : "chevron.down") : "chevron.up.chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(sortKey == key ? Theme.ink : Theme.faint)
+            }
+            .font(.system(size: 13, weight: sortKey == key ? .medium : .regular))
+            .foregroundStyle(sortKey == key ? Theme.ink : Theme.muted)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Sort by \(key.rawValue.lowercased())")
+    }
+
+    // MARK: Grid
+
+    private var gridView: some View {
+        let list = rows
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Text("Plugins").font(.system(size: 15, weight: .semibold))
+                Text("\(list.count)").font(.system(size: 15)).foregroundStyle(Theme.muted)
+                Spacer()
+                Menu {
+                    ForEach(SortKey.allCases, id: \.self) { key in
+                        Button(key.rawValue) { sortKey = key }
+                    }
+                    Divider()
+                    Button(ascending ? "Descending" : "Ascending") { ascending.toggle() }
+                } label: {
+                    Text("Sort: \(sortKey.rawValue)").font(.system(size: 13))
+                }
+                .menuStyle(.borderlessButton).fixedSize()
+            }
+            if list.isEmpty { emptyState.padding(.vertical, 40) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 14)], spacing: 14) {
+                ForEach(list) { p in
+                    PluginCard(placement: p, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
+                               selected: selection.contains(p.id),
+                               toggle: { toggle(p.id) }, open: { model.editing = p })
+                        .contextMenu { menu(for: p.id) }
+                }
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 6) {
+            Text(search.isEmpty ? "No plugins here" : "No plugins match “\(search)”")
+                .font(.system(size: 14, weight: .medium))
+            Text(search.isEmpty ? "Pick another folder in the sidebar." : "Try a manufacturer or category name.")
+                .font(.system(size: 13)).foregroundStyle(Theme.muted)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func menu(for id: Placement.ID) -> some View {
+        let ids = selection.contains(id) ? selection : [id]
+        if ids.count == 1 { Button("Edit…") { model.editing = model.placements.first { $0.id == id } } }
+        Divider()
+        Button("Remove from FL Studio's lists…") { model.planRemoval(ids, mode: .presets) }
+        Button("Uninstall plugin…") { model.planRemoval(ids, mode: .uninstall) }
+    }
+
+    private func toggle(_ id: Placement.ID) {
+        if selection.contains(id) { selection.remove(id) } else { selection.insert(id) }
+    }
+
+    // MARK: Footer
+
+    private var footer: some View {
+        let todo = model.missing.count
+        return HStack(spacing: 10) {
+            if selection.isEmpty {
+                if model.busy { ProgressView().controlSize(.small) }
+                Text(model.status).foregroundStyle(Theme.muted)
+                if !model.usageStatus.isEmpty {
+                    Text(model.usageStatus).foregroundStyle(Theme.muted)
+                }
+            } else {
+                Text("\(selection.count) selected").fontWeight(.medium)
+                Button("Clear") { selection.removeAll() }.buttonStyle(.plain).foregroundStyle(Theme.accent)
+            }
+            Spacer()
+            if !selection.isEmpty {
+                Button("Remove from lists…") { model.planRemoval(selection, mode: .presets) }
+                    .buttonStyle(SoftButtonStyle())
+                Button("Uninstall…") { model.planRemoval(selection, mode: .uninstall) }
+                    .buttonStyle(SoftButtonStyle())
+            }
+            Button(todo == 0 ? "All organized" : "Organize \(todo)") { model.organize() }
+                .buttonStyle(SoftButtonStyle(prominent: todo > 0))
+                .disabled(todo == 0 || model.busy)
+                .help("Copies only the missing presets. Nothing already in your folders is changed.")
+        }
+        .font(.system(size: 12.5))
+        .lineLimit(1)
+        .padding(.horizontal, 22)
+        .frame(height: 52)
+        .overlay(alignment: .top) { Divider().overlay(Theme.hairline) }
+    }
+}
+
+// MARK: - Sidebar
+
+struct Sidebar: View {
+    @ObservedObject var model: ViewModel
+    @Binding var scope: Scope
+    let count: (Scope) -> Int
+    @Binding var showSidebar: Bool
+    @Binding var showProjects: Bool
+    @Binding var showFolderNames: Bool
+    @State private var expanded: Set<String> = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 9) {
+                Image(systemName: "waveform")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(LinearGradient(colors: [Theme.folderTop, Theme.accent], startPoint: .top, endPoint: .bottom))
+                Text("Plugin Organizer").font(.system(size: 16, weight: .semibold))
+                Spacer()
+                Button { withAnimation(.easeOut(duration: 0.2)) { showSidebar = false } } label: {
+                    Image(systemName: "sidebar.left")
+                }
+                .buttonStyle(.plain).foregroundStyle(Theme.muted)
+                .help("Hide sidebar")
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, 44)
+            .padding(.bottom, 18)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    section("Library")
+                    row("All plugins", "square.grid.2x2", .all)
+                    if count(.needsCheck) > 0 { row("Needs a check", "exclamationmark.circle", .needsCheck) }
+
+                    section("Usage")
+                    Group {
+                        row("Most used", "flame", .mostUsed)
+                        row("Rarely used", "tortoise", .rarelyUsed)
+                        row("Never used", "moon.zzz", .neverUsed)
+                    }
+                    .disabled(!model.usageScanned)
+                    .opacity(model.usageScanned ? 1 : 0.5)
+
+                    section("Your Effects folder")
+                    if model.tree.isEmpty {
+                        Text("No folders yet").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                    }
+                    ForEach(model.tree) { node in tree(node, depth: 0) }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                action("Project folders", "music.note.list", "\(model.projectFolders.count)") { showProjects = true }
+                action("Folder names", "folder.badge.gearshape", nil) { showFolderNames = true }
+            }
+            .padding(12)
+        }
+        .background(.ultraThinMaterial)
+    }
+
+    private func section(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.muted)
+            .padding(.horizontal, 12)
+            .padding(.top, 18).padding(.bottom, 6)
+    }
+
+    private func row(_ title: String, _ icon: String, _ value: Scope) -> some View {
+        SidebarRow(title: title, icon: icon, count: count(value), selected: scope == value) { scope = value }
+    }
+
+    private func action(_ title: String, _ icon: String, _ detail: String?, _ run: @escaping () -> Void) -> some View {
+        SidebarRow(title: title, icon: icon, countText: detail, selected: false, action: run)
+    }
+
+    private func tree(_ node: FolderNode, depth: Int) -> AnyView {
+        let hasKids = !(node.children ?? []).isEmpty
+        let open = expanded.contains(node.path)
+        return AnyView(VStack(alignment: .leading, spacing: 2) {
+            SidebarRow(title: node.name, icon: depth == 0 ? "folder" : "folder.fill",
+                       count: node.presetCount, selected: scope == .folder(node.path),
+                       disclosure: hasKids ? open : nil,
+                       toggle: { withAnimation(.easeOut(duration: 0.15)) {
+                           if open { expanded.remove(node.path) } else { expanded.insert(node.path) }
+                       } }) {
+                scope = .folder(node.path)
+                if hasKids { expanded.insert(node.path) }
+            }
+            if hasKids && open {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(node.children ?? []) { child in tree(child, depth: depth + 1) }
+                }
+                .padding(.leading, 20)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(Theme.hairline).frame(width: 1).padding(.leading, 21).padding(.vertical, 4)
+                }
+            }
+        })
+    }
+}
+
+struct SidebarRow: View {
+    let title: String
+    let icon: String
+    var count: Int? = nil
+    var countText: String? = nil
+    let selected: Bool
+    var disclosure: Bool? = nil
+    var toggle: (() -> Void)? = nil
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let disclosure {
+                Button { toggle?() } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .rotationEffect(.degrees(disclosure ? 90 : 0))
+                        .frame(width: 12)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(Theme.muted)
+                .accessibilityLabel(disclosure ? "Collapse" : "Expand")
+            }
+            Image(systemName: icon)
+                .font(.system(size: 13))
+                .foregroundStyle(selected ? Theme.ink : Theme.muted)
+                .frame(width: 18)
+            Text(title).lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 6)
+            if let text = countText ?? count.map(String.init) {
+                Text(text).font(.system(size: 13).monospacedDigit()).foregroundStyle(Theme.muted)
+            }
+        }
+        .font(.system(size: 14, weight: selected ? .medium : .regular))
+        .padding(.horizontal, 12)
+        .frame(height: 34)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(selected ? Theme.pill : (hovering ? Theme.pill.opacity(0.5) : .clear))
+                .shadow(color: .black.opacity(selected ? 0.06 : 0), radius: 3, y: 1)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture(perform: action)
+        .onHover { hovering = $0 }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+// MARK: - Cards and rows
+
+struct FolderCard: View {
+    let node: FolderNode
+    let open: () -> Void
+    @State private var hovering = false
+
+    private var detail: String {
+        let subs = node.children?.count ?? 0
+        let presets = "\(node.presetCount) \(node.presetCount == 1 ? "preset" : "presets")"
+        return subs == 0 ? presets : "\(subs) \(subs == 1 ? "folder" : "folders") • \(presets)"
+    }
+
+    var body: some View {
+        Button(action: open) {
+            VStack(spacing: 0) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.rowHover)
+                    FolderGlyph(size: 68)
+                }
+                .frame(height: 118)
+                .padding(6)
+                VStack(spacing: 3) {
+                    Text(node.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                    Text(detail).font(.system(size: 12)).foregroundStyle(Theme.muted)
+                }
+                .padding(.vertical, 12)
+                .padding(.horizontal, 8)
+            }
+            .frame(width: 210)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Theme.panel)
+                    .shadow(color: .black.opacity(hovering ? 0.08 : 0), radius: 10, y: 3)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Theme.hairline, lineWidth: hovering ? 0 : 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .help("Open \(node.name)")
+    }
+}
+
+struct UsageText: View {
+    let placement: Placement
+    var body: some View {
+        switch placement.projectCount {
+        case nil: Text("…").foregroundStyle(Theme.faint)
+        case 0?: Text("Never").foregroundStyle(Theme.muted)
+        case let n?: Text(n == 1 ? "1 song" : "\(n) songs")
+        }
+    }
+}
+
+struct StatusTag: View {
+    let inPlace: Bool
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(inPlace ? Theme.good : Theme.faint).frame(width: 7, height: 7)
+            Text(inPlace ? "In place" : "To add")
+        }
+        .foregroundStyle(inPlace ? Theme.ink : Theme.muted)
+    }
+}
+
+enum Columns {
+    static let maker: CGFloat = 170
+    static let category: CGFloat = 150
+    static let usage: CGFloat = 80
+    static let lastUsed: CGFloat = 120
+    static let status: CGFloat = 84
+}
+
+struct PluginRow: View {
+    let placement: Placement
+    let wide: Bool
+    let inPlace: Bool
+    let selected: Bool
+    let toggle: () -> Void
+    let open: () -> Void
+    @State private var hovering = false
+
+    private var guess: Bool { placement.categoryBasis == .fallback }
+    private var unknownMaker: Bool { placement.manufacturer == "Unknown" }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            CheckBox(state: selected ? .on : .off, action: toggle)
+            Text(placement.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
+                .help(placement.name)
+            HStack(spacing: 8) {
+                MakerBadge(name: placement.manufacturer)
+                Text(placement.manufacturer).lineLimit(1)
+                    .foregroundStyle(unknownMaker ? Theme.warn : Theme.ink)
+            }
+            .frame(width: Columns.maker, alignment: .leading)
+            Text(placement.categoryText).lineLimit(1)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(guess ? Theme.warn.opacity(0.12) : Theme.chip))
+                .foregroundStyle(guess ? Theme.warn : Theme.ink)
+                .frame(width: Columns.category, alignment: .leading)
+                .help(guess ? "A guess: right-click and choose Edit to fix it" : "From \(placement.basisText.lowercased())")
+            UsageText(placement: placement).frame(width: Columns.usage, alignment: .leading)
+            if wide {
+                Text(placement.lastUsed.map(dateFormat.string(from:)) ?? "—")
+                    .foregroundStyle(Theme.muted).frame(width: Columns.lastUsed, alignment: .leading)
+            }
+            StatusTag(inPlace: inPlace).frame(width: Columns.status, alignment: .leading)
+        }
+        .font(.system(size: 13.5))
+        .padding(.horizontal, 16)
+        .frame(height: 54)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(selected ? Theme.accent.opacity(0.07) : (hovering ? Theme.rowHover : .clear))
+        )
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture(count: 2, perform: open)
+        .onTapGesture(perform: toggle)
+    }
+}
+
+struct PluginCard: View {
+    let placement: Placement
+    let inPlace: Bool
+    let selected: Bool
+    let toggle: () -> Void
+    let open: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                MakerBadge(name: placement.manufacturer, size: 34)
+                Spacer()
+                CheckBox(state: selected ? .on : .off, action: toggle)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(placement.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                Text(placement.manufacturer).font(.system(size: 12.5)).foregroundStyle(Theme.muted).lineLimit(1)
+            }
+            Text(placement.categoryText).font(.system(size: 12)).lineLimit(1)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(Theme.chip))
+            HStack {
+                UsageText(placement: placement)
+                Spacer()
+                StatusTag(inPlace: inPlace)
+            }
+            .font(.system(size: 12.5))
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(selected ? Theme.accent.opacity(0.06) : Theme.panel)
+                .shadow(color: .black.opacity(hovering ? 0.07 : 0), radius: 8, y: 2)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(selected ? Theme.accent.opacity(0.4) : Theme.hairline, lineWidth: 1)
+        )
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture(count: 2, perform: open)
+        .onTapGesture(perform: toggle)
+    }
+}

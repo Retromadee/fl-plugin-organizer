@@ -9,8 +9,9 @@ struct FLPluginOrganizerApp: App {
     var body: some Scene {
         WindowGroup("FL Plugin Organizer") {
             ContentView()
-                .frame(minWidth: 820, minHeight: 560)
+                .frame(minWidth: 1080, minHeight: 640)
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
     }
 }
@@ -38,6 +39,13 @@ final class ViewModel: ObservableObject {
     @Published var canUndo = false
     @Published var editing: Placement?
     @Published var tree: [FolderNode] = []
+    @Published var usageStatus = ""
+    @Published var usageScanned = false
+    @Published var projectFolders: [URL] = (UserDefaults.standard.stringArray(forKey: "projectFolders")?
+        .map { URL(fileURLWithPath: $0) }) ?? UsageScanner.defaultProjectFolders {
+        didSet { UserDefaults.standard.set(projectFolders.map(\.path), forKey: "projectFolders") }
+    }
+    private var usageTask: Task<Void, Never>?
     @Published var categoryFolderName = UserDefaults.standard.string(forKey: "categoryFolderName")
         ?? OrganizerOptions.defaultCategoryFolderName {
         didSet { UserDefaults.standard.set(categoryFolderName, forKey: "categoryFolderName") }
@@ -113,6 +121,7 @@ final class ViewModel: ObservableObject {
                 switch result {
                 case .success(let p):
                     self.placements = p
+                    self.scanUsage()
                     let todo = self.missing.count
                     self.status = todo == 0
                         ? "\(p.count) effects, all already in their folders"
@@ -128,6 +137,109 @@ final class ViewModel: ObservableObject {
                 }
             }
         }
+    }
+
+    // MARK: Usage
+
+    func scanUsage() {
+        usageTask?.cancel()
+        let folders = projectFolders
+        let placements = self.placements
+        let installed = options?.installedEffectsURL
+        guard !placements.isEmpty else { return }
+        usageScanned = false
+        usageStatus = folders.isEmpty ? "Add a projects folder to see usage" : "Reading projects…"
+        guard !folders.isEmpty else { return }
+        usageTask = Task.detached(priority: .utility) {
+            let usage = UsageScanner.scan(folders: folders, placements: placements,
+                                          installedEffects: installed) { done, total in
+                if done % 10 == 0 || done == total {
+                    Task { @MainActor in self.usageStatus = "Reading projects \(done)/\(total)…" }
+                }
+            }
+            let songs = UsageScanner.songCount(in: folders)
+            if Task.isCancelled { return }
+            await MainActor.run {
+                for i in self.placements.indices {
+                    let u = usage[self.placements[i].id] ?? PluginUsage()
+                    self.placements[i].projectCount = u.projects
+                    self.placements[i].lastUsed = u.lastUsed
+                }
+                self.usageScanned = true
+                self.usageStatus = "Usage from \(songs) songs"
+            }
+        }
+    }
+
+    func addProjectFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.message = "Choose folders that contain your FL Studio projects (.flp)"
+        if panel.runModal() == .OK {
+            for url in panel.urls where !projectFolders.contains(url) { projectFolders.append(url) }
+            scanUsage()
+        }
+    }
+
+    // MARK: Removing
+
+    enum RemoveMode: String, Identifiable {
+        case presets, uninstall
+        var id: String { rawValue }
+    }
+
+    struct RemovalPlan: Identifiable {
+        let id = UUID()
+        let mode: RemoveMode
+        var files: [URL] = []
+        var blocked: [(name: String, reason: String)] = []
+        var plugins: [String] = []
+    }
+
+    @Published var removalPlan: RemovalPlan?
+
+    func planRemoval(_ ids: Set<Placement.ID>, mode: RemoveMode) {
+        guard let effects = options?.effectsURL else { return }
+        let chosen = placements.filter { ids.contains($0.id) }
+        var plan = RemovalPlan(mode: mode)
+        for p in chosen {
+            switch mode {
+            case .presets:
+                let files = Remover.presetFiles(for: p, effects: effects)
+                if files.isEmpty { plan.blocked.append((p.entry.name, "Not in your Effects folder")) }
+                plan.files += files
+            case .uninstall:
+                let u = Remover.pluginBundles(for: p, all: placements)
+                if let reason = u.blocked, u.bundles.isEmpty { plan.blocked.append((p.entry.name, reason)); continue }
+                plan.files += u.bundles
+                // Also clear its presets so FL Studio doesn't list a plugin that's gone.
+                plan.files += Remover.presetFiles(for: p, effects: effects)
+            }
+            plan.plugins.append(p.entry.name)
+        }
+        removalPlan = plan
+    }
+
+    func performRemoval(_ plan: RemovalPlan) {
+        var result = Remover.trash(plan.files)
+        if !result.needsAdmin.isEmpty {
+            // System plugin folders: let Finder move them, which asks for your password.
+            let list = result.needsAdmin.map { "POSIX file \"\($0.path.replacingOccurrences(of: "\"", with: "\\\""))\"" }
+                .joined(separator: ", ")
+            var error: NSDictionary?
+            NSAppleScript(source: "tell application \"Finder\" to delete {\(list)}")?.executeAndReturnError(&error)
+            if let error {
+                result.failed += result.needsAdmin.map { ($0, error[NSAppleScript.errorMessage] as? String ?? "Permission denied") }
+            } else {
+                result.trashed += result.needsAdmin
+            }
+        }
+        let note = "Moved \(result.trashed.count) files to the Trash. To undo, open the Trash, select them and choose Put Back."
+        errorMessage = result.failed.isEmpty ? note
+            : note + "\n\nCouldn't move:\n" + result.failed.map { "\($0.0.lastPathComponent): \($0.1)" }.joined(separator: "\n")
+        scan()
     }
 
     func organize() {

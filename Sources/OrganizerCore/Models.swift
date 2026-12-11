@@ -56,6 +56,10 @@ public struct Placement: Identifiable, Hashable, Sendable {
     public var categoryBasis: Basis
     /// Folders (relative to Effects) that already hold a copy, e.g. "By Category/EQ". "" is the Effects folder itself.
     public var currentFolders: [String] = []
+    /// Projects that use this plugin (nil until usage has been scanned).
+    public var projectCount: Int?
+    /// Newest project that uses it.
+    public var lastUsed: Date?
 }
 
 /// A folder inside FL Studio's Effects folder, for showing the current layout.

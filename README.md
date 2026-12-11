@@ -45,6 +45,26 @@ Requires macOS 13 Ventura or newer, on Apple silicon or Intel.
    - Rows in **orange** couldn't be matched. **Double-click a row** to set its manufacturer and categories, or to add a category of your own. The app remembers your edits.
 5. Click **Organize**. It adds only the missing copies. Then restart FL Studio (or refresh the plugin browser).
 
+### Find the plugins you actually use
+
+Click **Projects** and add the folders where you keep your FL Studio projects (`.flp`). The app reads them, without changing them, and adds two columns:
+
+- **Used in:** how many of your songs use the plugin. Autosaves count toward their song, not as extra songs.
+- **Last used:** the date of the newest project that uses it.
+
+Click either column to sort, or use **Most used**, **Rarely used** and **Never used** in the sidebar.
+
+### Remove plugins you don't use
+
+Select one or more plugins (⌘-click or ⇧-click), then right-click or use **Remove…**:
+
+- **Remove from FL Studio's lists:** takes the plugin's presets out of your Effects folders. The plugin stays installed.
+- **Uninstall plugin:** removes the plugin's VST3, VST, AU and CLAP files. Pro Tools' AAX plugins are never touched.
+  - It won't uninstall plugins that share one file with others (like Waves' WaveShell) or plugins built into FL Studio. Use the maker's own uninstaller for those.
+  - Plugins in the system folder ask for your password.
+
+You always see the exact list of files first. Everything goes to the **Trash**, so you can undo it: open the Trash, select the files and choose **Put Back**.
+
 ### Your own folder names
 
 By default the two folders are called **By Category** and **By Manufacturer**. Click the **Folders** button to use any names you like, for example `FX Types` and `Brands`. If you've already built folders with other names, enter those names and the app will recognise your layout.
@@ -83,6 +103,7 @@ fl-organize --installed --apply     # use every scanned effect
 fl-organize --apply --move-to-default
 fl-organize --undo
 fl-organize --list                  # print every plugin and its folders
+fl-organize --usage --projects ~/Music/Projects   # how many songs use each plugin
 fl-organize --category-folder "FX Types" --manufacturer-folder "Brands" --apply
 fl-organize --help
 ```

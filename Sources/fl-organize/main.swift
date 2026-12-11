@@ -25,6 +25,9 @@ OPTIONS
                       {"My Plugin": {"categories": ["EQ"], "manufacturer": "Acme"}}
                       (default: the app's overrides, if any)
   --list              Print every plugin with its folders
+  --usage             Count how many FL Studio projects use each plugin
+                      (reads ~/Documents/Image-Line/FL Studio/Projects, or --projects)
+  --projects PATH     A projects folder to read for --usage (repeatable)
   -h, --help          Show this help
 """
 
@@ -51,6 +54,9 @@ let moveToDefault = flag("--move-to-default")
 let overwrite = flag("--overwrite")
 let undo = flag("--undo")
 let list = flag("--list")
+let showUsage = flag("--usage")
+var projectFolders: [URL] = []
+while let p = value("--projects") { projectFolders.append(URL(fileURLWithPath: (p as NSString).expandingTildeInPath)) }
 let dbPath = value("--db")
 let overridesPath = value("--overrides")
 let categoryFolder = value("--category-folder") ?? OrganizerOptions.defaultCategoryFolderName
@@ -82,6 +88,20 @@ do {
     if list {
         for p in placements {
             print("\(p.entry.name)\t\(p.categories.joined(separator: ", "))\t\(p.manufacturer)\t(\(p.categoryBasis.title))")
+        }
+        print("")
+    }
+
+    if showUsage {
+        let folders = projectFolders.isEmpty ? UsageScanner.defaultProjectFolders : projectFolders
+        let usage = UsageScanner.scan(folders: folders, placements: placements,
+                                      installedEffects: options.installedEffectsURL)
+        let files = UsageScanner.songCount(in: folders)
+        let df = DateFormatter(); df.dateStyle = .medium
+        print("Usage across \(files) projects:")
+        for p in placements.sorted(by: { (usage[$0.id]?.projects ?? 0) > (usage[$1.id]?.projects ?? 0) }) {
+            let u = usage[p.id] ?? PluginUsage()
+            print("  \(u.projects)\t\(u.lastUsed.map(df.string(from:)) ?? "never")\t\(p.entry.name)")
         }
         print("")
     }
