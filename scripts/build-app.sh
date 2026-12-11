@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${VERSION:-1.0.0}"
+VERSION="${VERSION:-1.2.0}"
 APP_NAME="Plugin Organizer"
 DIST="dist"
 APP="$DIST/$APP_NAME.app"
