@@ -181,6 +181,19 @@ final class ViewModel: ObservableObject {
         organize(changed)
     }
 
+    /// True when the plugin sits in at least one of your category folders.
+    func inCategory(_ p: Placement) -> Bool {
+        guard let o = options else { return false }
+        return p.currentFolders.contains { $0.hasPrefix(o.categoryFolderName + "/") }
+    }
+
+    /// Category folders the plugin is in.
+    func categoryFolders(_ p: Placement) -> [String] {
+        guard let o = options else { return [] }
+        return p.currentFolders.filter { $0.hasPrefix(o.categoryFolderName + "/") }
+            .map { String($0.dropFirst(o.categoryFolderName.count + 1)) }
+    }
+
     /// Every category name in use, including your own folder names.
     var allCategories: [String] {
         var out = kind.categories

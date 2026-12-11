@@ -17,6 +17,7 @@ enum Theme {
     static let folderBottom = Color(hex: 0x4F8FF5)
     static let good = Color(hex: 0x2FA866)
     static let warn = Color(hex: 0xE08A1E)
+    static let bad = Color(hex: 0xE5484D)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in

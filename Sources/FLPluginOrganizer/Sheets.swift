@@ -65,8 +65,12 @@ struct EditSheet: View {
             if let path = placement.entry.pluginPath {
                 Text(path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
-            LabeledContent("Manufacturer") {
-                Text(manufacturer).foregroundStyle(.secondary).textSelection(.disabled)
+            if placement.manufacturer == "Unknown" {
+                TextField("Manufacturer", text: $manufacturer, prompt: Text("Who makes this plugin?"))
+            } else {
+                LabeledContent("Manufacturer") {
+                    Text(manufacturer).foregroundStyle(.secondary).textSelection(.disabled)
+                }
             }
             Text("Categories").font(.headline)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading) {
@@ -83,7 +87,7 @@ struct EditSheet: View {
                 Button("Add", action: addCategory)
                     .disabled(newCategory.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            Text("Saving puts the plugin in these folders right away. A copy in a category or manufacturer folder it no longer belongs to goes to the Trash. The manufacturer comes from the plugin itself and can't be changed. Your edits are remembered for next time.")
+            Text("Saving puts the plugin in these folders right away. A copy in a category or manufacturer folder it no longer belongs to goes to the Trash. The manufacturer comes from the plugin itself and can only be set when it's unknown. Your edits are remembered for next time.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {

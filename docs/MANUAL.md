@@ -46,9 +46,8 @@ Each has its own folders in FL Studio.
    - **My Effects folder:** the plugins already in your FL Studio list.
    - **All installed effects:** every plugin FL Studio has found.
 2. Look at the **Status** column:
-   - **In place:** the plugin is in all its folders.
-   - **In your folders:** you've placed it yourself in some of them, for example only under its manufacturer. That counts as organized, because your own layout always wins.
-   - **To add:** the plugin isn't in any folder yet.
+   - **Green, "In category":** the plugin is in at least one category folder. Hover over it to see which ones.
+   - **Red, "No category":** the plugin isn't in any category folder yet.
 3. Click **Organize**. To organize only some plugins, select them first.
 4. A list shows which plugin goes into which folder. Untick anything you don't want, then confirm.
 5. Restart FL Studio, or refresh its plugin browser, to see the new folders.
@@ -59,9 +58,9 @@ Plugins the app wasn't sure about are listed under **Needs a check** in the side
 
 A plugin can be in more than one category. A channel strip, for example, can be in both **Dynamics** and **EQ**.
 
-**Change a plugin's categories:** right-click it and choose **Edit…**. Tick the categories you want and click **Save**. The plugin moves into those folders straight away. The manufacturer is shown, but you can't change it, because it comes from the plugin itself.
+**Change a plugin's categories:** right-click it and choose **Edit…**. Tick the categories you want and click **Save**. The plugin moves into those folders straight away. The manufacturer comes from the plugin itself, so you can only fill it in when the app couldn't find it.
 
-**Drag plugins onto a category:** drag one plugin, or a selection of several, onto a category in the sidebar. They're added to that category and copied into its folder. They keep their other categories.
+**Drag plugins onto a category:** drag one plugin, or a selection of several, onto a category in the sidebar. You can drop them on the **Categories** section or on a category folder under **By Category**. They're added to that category and copied into its folder. They keep their other categories.
 
 **Make your own category:** under **Categories** in the sidebar, click **New Category**, type a name and press Return. Then drag plugins onto it. To remove a category of your own, right-click it while it's still empty and choose **Remove Category**.
 

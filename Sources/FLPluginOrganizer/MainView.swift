@@ -105,7 +105,7 @@ struct ContentView: View {
             }
         }
         let rank = { (p: Placement) -> Int in
-            switch model.status(p) { case .complete: return 2; case .partial: return 1; case .none: return 0 }
+            (model.inCategory(p) ? 4 : 0) + (model.status(p) == .complete ? 1 : 0)
         }
         list.sort { a, b in
             let order: ComparisonResult
@@ -432,7 +432,7 @@ struct ContentView: View {
         let list = rows
         if list.isEmpty { emptyState.padding(.vertical, 40) }
         ForEach(list) { p in
-            PluginRow(placement: p, wide: wide, status: model.status(p), missingFolders: model.targets(p).filter { !p.currentFolders.contains($0) },
+            PluginRow(placement: p, wide: wide, status: model.status(p), inCategory: model.categoryFolders(p), missingFolders: model.targets(p).filter { !p.currentFolders.contains($0) },
                       selected: selection.contains(p.id),
                       toggle: { toggle(p.id) }, click: { click(p.id, in: list) },
                       open: { model.editing = p }, showSongs: { songsFor = p })
@@ -470,7 +470,7 @@ struct ContentView: View {
         if list.isEmpty { emptyState.padding(.vertical, 40) }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 14)], spacing: 14) {
             ForEach(list) { p in
-                PluginCard(placement: p, status: model.status(p), missingFolders: model.targets(p).filter { !p.currentFolders.contains($0) },
+                PluginCard(placement: p, status: model.status(p), inCategory: model.categoryFolders(p), missingFolders: model.targets(p).filter { !p.currentFolders.contains($0) },
                            selected: selection.contains(p.id),
                            toggle: { toggle(p.id) }, click: { click(p.id, in: list) },
                            open: { model.editing = p }, showSongs: { songsFor = p })
@@ -840,7 +840,7 @@ struct Sidebar: View {
         let hasKids = !(node.children ?? []).isEmpty
         let open = expanded.contains(node.path)
         return AnyView(VStack(alignment: .leading, spacing: 2) {
-            SidebarRow(title: node.name, icon: depth == 0 ? "folder" : "folder.fill",
+            let row = SidebarRow(title: node.name, icon: depth == 0 ? "folder" : "folder.fill",
                        count: node.presetCount, selected: scope == .folder(node.path),
                        disclosure: hasKids ? open : nil,
                        toggle: { withAnimation(.easeOut(duration: 0.15)) {
@@ -848,6 +848,12 @@ struct Sidebar: View {
                        } }) {
                 scope = .folder(node.path)
                 if hasKids { expanded.insert(node.path) }
+            }
+            // A folder inside the categories folder takes dropped plugins, like the Categories section.
+            if depth == 1, let root = model.options?.categoryFolderName, node.path == root + "/" + node.name {
+                row.modifier(PluginDropTarget(category: node.name) { ids in model.add(ids, to: node.name) })
+            } else {
+                row
             }
             if hasKids && open {
                 VStack(alignment: .leading, spacing: 2) {
@@ -956,10 +962,21 @@ struct CategoryDropRow: View {
     let selected: Bool
     let select: () -> Void
     let drop: ([String]) -> Void
-    @State private var targeted = false
 
     var body: some View {
         SidebarRow(title: title, icon: icon, count: count, selected: selected, action: select)
+            .modifier(PluginDropTarget(category: title, drop: drop))
+    }
+}
+
+/// Accepts plugins dragged from the list and hands over their ids.
+struct PluginDropTarget: ViewModifier {
+    let category: String
+    let drop: ([String]) -> Void
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        content
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .stroke(Theme.accent, lineWidth: 2)
@@ -972,7 +989,7 @@ struct CategoryDropRow: View {
                 drop(ids)
                 return true
             } isTargeted: { targeted = $0 }
-            .help("Drop plugins here to add them to \(title)")
+            .help("Drop plugins here to add them to \(category)")
     }
 }
 
@@ -1106,22 +1123,19 @@ struct UsageText: View {
 
 struct StatusTag: View {
     let status: ViewModel.FolderStatus
+    let inCategory: [String]
     var missingFolders: [String] = []
 
     var body: some View {
+        let ok = !inCategory.isEmpty
         HStack(spacing: 6) {
-            switch status {
-            case .complete: Circle().fill(Theme.good).frame(width: 7, height: 7)
-            case .partial: Circle().strokeBorder(Theme.good, lineWidth: 1.5).frame(width: 7, height: 7)
-            case .none: Circle().fill(Theme.faint).frame(width: 7, height: 7)
-            }
-            Text(status == .complete ? "In place" : status == .partial ? "In your folders" : "To add")
-                .lineLimit(1)
+            Circle().fill(ok ? Theme.good : Theme.bad).frame(width: 7, height: 7)
+            Text(ok ? "In category" : "No category").lineLimit(1)
         }
-        .foregroundStyle(status == .none ? Theme.muted : Theme.ink)
-        .help(status == .partial
-              ? "Organized by you. It could also go in \(missingFolders.joined(separator: ", ")): select it and click Organize to add it there."
-              : status == .none ? "Not in any of your folders yet" : "In all its folders")
+        .foregroundStyle(ok ? Theme.ink : Theme.bad)
+        .help(ok
+              ? "In \(inCategory.joined(separator: ", "))"
+              : "Not in any category folder. Drag it onto a category in the sidebar, or select it and click Organize.")
     }
 }
 
@@ -1152,6 +1166,7 @@ struct PluginRow: View {
     let placement: Placement
     let wide: Bool
     let status: ViewModel.FolderStatus
+    let inCategory: [String]
     let missingFolders: [String]
     let selected: Bool
     let toggle: () -> Void
@@ -1187,7 +1202,7 @@ struct PluginRow: View {
                     .foregroundStyle(Theme.muted).frame(width: Columns.lastUsed, alignment: .leading)
             }
             SizeText(placement: placement).frame(width: Columns.size, alignment: .leading)
-            StatusTag(status: status, missingFolders: missingFolders).frame(width: Columns.status, alignment: .leading)
+            StatusTag(status: status, inCategory: inCategory, missingFolders: missingFolders).frame(width: Columns.status, alignment: .leading)
         }
         .font(.system(size: 13.5))
         .padding(.horizontal, 16)
@@ -1206,6 +1221,7 @@ struct PluginRow: View {
 struct PluginCard: View {
     let placement: Placement
     let status: ViewModel.FolderStatus
+    let inCategory: [String]
     let missingFolders: [String]
     let selected: Bool
     let toggle: () -> Void
@@ -1233,7 +1249,7 @@ struct PluginCard: View {
                 Text("·").foregroundStyle(Theme.faint)
                 SizeText(placement: placement)
                 Spacer()
-                StatusTag(status: status, missingFolders: missingFolders)
+                StatusTag(status: status, inCategory: inCategory, missingFolders: missingFolders)
             }
             .font(.system(size: 12.5))
         }
@@ -1461,3 +1477,4 @@ extension DAW {
         }
     }
 }
+
