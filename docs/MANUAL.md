@@ -90,10 +90,13 @@ The **Size** column shows how much disk space each plugin's files take, with all
 
 To find the big ones, click **Size** to sort, or choose **Largest (100 MB+)** in the sidebar.
 
-A few things aren't counted:
+Good to know:
 
+- **Waves** plugins show the size of their own files. The shared WaveShell file isn't counted.
+- **Shared files:** when two plugins use one file, both show its size. Hover over the size to see what it's shared with. The total counts the file once.
+- **Built-in** means the plugin is part of FL Studio and has no files of its own.
+- **Not installed** means FL Studio still lists the plugin, but its files aren't on your Mac.
 - **Sample libraries** a plugin keeps elsewhere aren't included.
-- **Shared plugins** (such as Waves) share one file with many others, so they show "—".
 
 ## 7. Remove plugins you don't use
 

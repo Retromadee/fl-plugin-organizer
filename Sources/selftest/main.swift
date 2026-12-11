@@ -438,5 +438,17 @@ test("plugin size") {
     check(size >= 50_000, "bundle size counts its files, got \(size)")
 }
 
+test("Size matching") {
+    check(Remover.squash("RF-224 RVRB") == "rf224rvrb", "squash keeps letters and digits")
+    check(Remover.wavesKey("C4 Stereo") == "c4", "Waves key drops the channel layout")
+    let w = ["c6": URL(fileURLWithPath: "/W/C6.bundle"), "c4": URL(fileURLWithPath: "/W/C4.bundle"),
+             "sslechannel": URL(fileURLWithPath: "/W/SSL E-Channel.bundle"), "paz": URL(fileURLWithPath: "/W/PAZ.bundle")]
+    check(Remover.wavesBundle(for: "C4 Stereo", in: w)?.lastPathComponent == "C4.bundle", "Waves exact name")
+    check(Remover.wavesBundle(for: "C6-SideChain Stereo", in: w)?.lastPathComponent == "C6.bundle", "Waves bundle by prefix")
+    check(Remover.wavesBundle(for: "SSLChannel Stereo", in: w)?.lastPathComponent == "SSL E-Channel.bundle", "Waves alias")
+    check(Remover.wavesBundle(for: "PAZ- Analyzer Stereo", in: w)?.lastPathComponent == "PAZ.bundle", "Waves PAZ")
+    check(Remover.wavesBundle(for: "Unrelated Stereo", in: w) == nil, "no Waves bundle for unknown names")
+}
+
 print("\n\(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

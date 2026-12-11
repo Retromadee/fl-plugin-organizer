@@ -371,7 +371,12 @@ final class ViewModel: ObservableObject {
 
     @Published var sizesMeasured = false
 
-    var totalSize: Int64 { placements.compactMap(\.size).reduce(0, +) }
+    /// Every measured file counted once, even when several plugins share it.
+    var totalSize: Int64 {
+        var files: [String: Int64] = [:]
+        for p in placements { files.merge(p.sizeFiles) { a, _ in a } }
+        return files.values.reduce(0, +)
+    }
 
     func measureSizes() {
         let placements = self.placements
@@ -384,6 +389,8 @@ final class ViewModel: ObservableObject {
                     let m = measured[self.placements[i].id]
                     self.placements[i].size = m?.size
                     self.placements[i].formats = m?.formats ?? []
+                    self.placements[i].sizeNote = m?.note
+                    self.placements[i].sizeFiles = m?.files ?? [:]
                     self.placements[i].sizeMeasured = true
                 }
                 self.sizesMeasured = true

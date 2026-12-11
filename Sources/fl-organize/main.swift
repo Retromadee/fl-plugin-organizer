@@ -99,12 +99,16 @@ do {
     }
 
     if showSizes {
-        let sizes = Remover.sizes(of: placements)
-        let total = sizes.values.reduce(0, +)
+        let measured = Remover.measure(placements, installedEffects: options.installedEffectsURL)
+        var files: [String: Int64] = [:]
+        for m in measured.values { files.merge(m.files) { a, _ in a } }
+        let total = files.values.reduce(0, +)
         let fmt = ByteCountFormatter()
-        print("Plugin files take \(fmt.string(fromByteCount: total)) (\(sizes.count) plugins measured):")
-        for p in placements.sorted(by: { (sizes[$0.id] ?? -1) > (sizes[$1.id] ?? -1) }) {
-            print("  \(sizes[p.id].map(fmt.string(fromByteCount:)) ?? "shared/built-in")\t\(p.entry.name)")
+        print("Plugin files take \(fmt.string(fromByteCount: total)) (\(measured.values.filter { $0.size != nil }.count) plugins measured):")
+        for p in placements.sorted(by: { (measured[$0.id]?.size ?? -1) > (measured[$1.id]?.size ?? -1) }) {
+            let m = measured[p.id]
+            let note = m?.note.map { "\t(\($0))" } ?? ""
+            print("  \(m?.size.map(fmt.string(fromByteCount:)) ?? "-")\t\(p.entry.name)\(note)")
         }
         print("")
     }

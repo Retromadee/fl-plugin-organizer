@@ -1165,9 +1165,14 @@ struct SizeText: View {
             Text(byteFormat.string(fromByteCount: size))
                 .foregroundStyle(size >= largeSize ? Theme.ink : Theme.muted)
                 .fontWeight(size >= largeSize ? .medium : .regular)
+                .help(placement.sizeNote ?? "All formats together")
+        } else if !placement.sizeMeasured {
+            Text("…").foregroundStyle(Theme.faint).help("Measuring…")
         } else {
-            Text(placement.sizeMeasured ? "—" : "…").foregroundStyle(Theme.faint)
-                .help(placement.sizeMeasured ? "Shared with other plugins or built into FL Studio" : "Measuring…")
+            let note = placement.sizeNote ?? ""
+            Text(note.hasPrefix("Built") ? "Built-in" : note.hasPrefix("Not installed") ? "Not installed" : "Shared")
+                .foregroundStyle(Theme.faint)
+                .help(note)
         }
     }
 }

@@ -69,6 +69,10 @@ public struct Placement: Identifiable, Hashable, Sendable {
     /// Disk space of the plugin's own files in every format (nil until measured, or when shared).
     public var size: Int64?
     public var sizeMeasured = false
+    /// Why there's no size, or what the size is shared with ("Built into FL Studio", "Not installed"…).
+    public var sizeNote: String?
+    /// The files measured, so a file shared by several plugins counts once in a total.
+    public var sizeFiles: [String: Int64] = [:]
     /// Formats installed on this Mac (filled in with the size).
     public var formats: Set<PluginFormat> = []
 }

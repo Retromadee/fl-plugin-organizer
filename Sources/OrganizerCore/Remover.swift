@@ -105,6 +105,65 @@ public enum Remover {
     public struct Measurement: Sendable {
         public var size: Int64?
         public var formats: Set<PluginFormat> = []
+        public var note: String?
+        public var files: [String: Int64] = [:]
+    }
+
+    /// Lowercase letters and digits only, so "RF-224 RVRB" and "rf224rvrb" compare equal.
+    static func squash(_ s: String) -> String {
+        String(s.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
+    }
+
+    /// Audio Units by the names they register ("UADx 1176 FET Compressor" lives in uaudio_ua_1176.component).
+    static func audioUnitNames(_ installed: [URL]) -> [String: URL] {
+        var out: [String: URL] = [:]
+        for url in installed where url.pathExtension.lowercased() == "component" {
+            guard let info = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist")),
+                  let comps = info["AudioComponents"] as? [[String: Any]] else { continue }
+            for c in comps {
+                guard let name = c["name"] as? String else { continue }
+                let plain = name.split(separator: ":", maxSplits: 1).last.map(String.init) ?? name
+                out[squash(plain)] = url
+                out[squash(name)] = url
+            }
+        }
+        return out
+    }
+
+    /// Waves keeps each plugin's own code in /Applications/Waves/Plug-Ins V…/<Name>.bundle.
+    static func wavesBundles() -> [String: URL] {
+        let fm = FileManager.default
+        let root = URL(fileURLWithPath: "/Applications/Waves")
+        var out: [String: URL] = [:]
+        for dir in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        where dir.lastPathComponent.hasPrefix("Plug-Ins") {
+            for b in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+            where b.pathExtension == "bundle" {
+                out[squash(b.deletingPathExtension().lastPathComponent)] = b
+            }
+        }
+        return out
+    }
+
+    /// Waves plugins whose bundle has a different name.
+    static let wavesAliases = ["sslchannel": "sslechannel", "aphexvintageexciter": "aphexax"]
+
+    /// The Waves bundle for a plugin: the same name, a known alias, or the longest bundle name it starts with
+    /// ("C6-SideChain" is in C6.bundle, "PAZ- Analyzer" in PAZ.bundle).
+    static func wavesBundle(for name: String, in waves: [String: URL]) -> URL? {
+        let key = wavesKey(name)
+        if let u = waves[key] ?? wavesAliases[key].flatMap({ waves[$0] }) { return u }
+        return waves.filter { key.hasPrefix($0.key) }.max { $0.key.count < $1.key.count }?.value
+    }
+
+    /// "C4 Stereo" → "c4": Waves lists each channel layout as its own plugin.
+    static func wavesKey(_ name: String) -> String {
+        var n = name
+        for suffix in [" Stereo", " Mono", " Mono/Stereo", " M", " S"] where n.hasSuffix(suffix) {
+            n = String(n.dropLast(suffix.count))
+            break
+        }
+        return squash(n)
     }
 
     /// Size and installed formats of each plugin. Pass `installedEffects` (Plugin database/Installed/Effects)
@@ -112,6 +171,9 @@ public enum Remover {
     public static func measure(_ placements: [Placement], installedEffects: URL? = nil) -> [String: Measurement] {
         let installed = installedBundles(includeAAX: true)
         let known = installedEffects.map(ScanIndex.identifiers(installedEffects:)) ?? [:]
+        let auNames = audioUnitNames(installed)
+        let waves = wavesBundles()
+        let stems = installed.map { (squash($0.deletingPathExtension().lastPathComponent), $0) }
         let hasWavesAAX = installed.contains {
             $0.pathExtension.lowercased() == "aaxplugin" && $0.lastPathComponent.lowercased().hasPrefix("waveshell")
         }
@@ -123,11 +185,43 @@ public enum Remover {
                 var m = Measurement()
                 if let path = p.entry.pluginPath, !path.hasPrefix("/") {
                     m.formats = [.builtIn]
+                    m.note = "Built into FL Studio"
                     slots[i] = m
                     return
                 }
-                let u = pluginBundles(for: p, all: placements, includeAAX: true, installed: installed)
-                if !u.bundles.isEmpty { m.size = diskSize(u.bundles) }
+                var u = pluginBundles(for: p, all: placements, includeAAX: true, installed: installed)
+                if u.bundles.isEmpty, let path = p.entry.pluginPath {
+                    if ScanIndex.fileKey(path).contains("waveshell") {
+                        // Measure the plugin's own Waves bundle rather than the shared shell.
+                        if let own = wavesBundle(for: p.entry.name, in: waves) {
+                            u.bundles = [own]
+                            m.note = "Waves plugin: its own files, not the shared WaveShell"
+                        } else {
+                            m.note = "Inside Waves' shared WaveShell file"
+                        }
+                    } else if FileManager.default.fileExists(atPath: path) {
+                        // One file used by several entries (the same plugin under two names, or a suite).
+                        u.bundles = [URL(fileURLWithPath: path)]
+                        let others = placements.filter { $0.id != p.id && $0.entry.pluginPath == path }.map(\.entry.name)
+                        m.note = "Shares its file with \(others.prefix(3).joined(separator: ", "))"
+                    }
+                }
+                if u.bundles.isEmpty {
+                    // An Audio Unit registers its own name; otherwise try a file whose name starts the plugin's name.
+                    let key = squash(p.entry.name)
+                    var stem: String?
+                    if let au = auNames[key] { stem = au.deletingPathExtension().lastPathComponent }
+                    else if let best = stems.filter({ $0.0.count >= 4 && key.hasPrefix($0.0) }).max(by: { $0.0.count < $1.0.count }) {
+                        stem = best.1.deletingPathExtension().lastPathComponent
+                    }
+                    if let stem { u = findByName(p, in: installed, extraStems: [stem]) }
+                }
+                if !u.bundles.isEmpty {
+                    for b in u.bundles { m.files[b.path] = diskSize(b) }
+                    m.size = m.files.values.reduce(0, +)
+                } else if m.note == nil {
+                    m.note = "Not installed on this Mac"
+                }
                 var files = u.bundles.map(\.lastPathComponent)
                 files += known[p.entry.name.lowercased()]?.files ?? []
                 if let path = p.entry.pluginPath { files.append(path) }
