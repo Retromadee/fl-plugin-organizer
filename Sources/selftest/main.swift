@@ -367,6 +367,11 @@ test("Pro Tools, Logic and Ableton projects count too") {
     let proQ = usage[placements.first { $0.entry.name == "Pro-Q 4" }!.id]!
     check(proQ.projects == 3, "Pro-Q 4 in 3 songs, got \(proQ.projects)")
     check(proQ.songsByDAW == [.proTools: 1, .logic: 1, .ableton: 1], "one song per app, got \(proQ.songsByDAW)")
+    check(proQ.songs.count == 3, "lists the 3 songs, got \(proQ.songs.map(\.name))")
+    check(Set(proQ.songs.map(\.name)) == ["Mix", "Beat", "Live Set"], "song names as written")
+    check(proQ.songs.first { $0.daw == .logic }?.project.pathExtension == "logicx", "Logic song opens the .logicx")
+    check(proQ.songs.first { $0.daw == .proTools }?.project.lastPathComponent == "Mix.ptx" ||
+          proQ.songs.first { $0.daw == .proTools }?.project.lastPathComponent == "Mix.bak.051.ptx", "Pro Tools song file")
     check(usage[placements.first { $0.entry.name == "Zork 9000" }!.id]?.projects == 0, "no false match")
 }
 

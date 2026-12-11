@@ -62,6 +62,8 @@ public struct Placement: Identifiable, Hashable, Sendable {
     public var lastUsed: Date?
     /// Songs per music app.
     public var songsByDAW: [DAW: Int] = [:]
+    /// The songs that use it, newest first.
+    public var songs: [SongUse] = []
     /// Disk space of the plugin's own files in every format (nil until measured, or when shared).
     public var size: Int64?
     public var sizeMeasured = false

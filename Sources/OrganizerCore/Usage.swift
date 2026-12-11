@@ -27,6 +27,8 @@ public struct PluginUsage: Hashable, Sendable {
     public var lastUsed: Date?
     /// Songs per music app.
     public var songsByDAW: [DAW: Int] = [:]
+    /// The songs themselves, newest first.
+    public var songs: [SongUse] = []
     public init(projects: Int = 0, lastUsed: Date? = nil, songsByDAW: [DAW: Int] = [:]) {
         self.projects = projects
         self.lastUsed = lastUsed
@@ -34,11 +36,27 @@ public struct PluginUsage: Hashable, Sendable {
     }
 }
 
+/// A song that uses a plugin: its newest project file in one music app.
+public struct SongUse: Hashable, Sendable, Identifiable {
+    public var id: String { "\(daw.rawValue)/\(project.path)" }
+    public let name: String
+    public let daw: DAW
+    /// The project to open or show: the .flp/.ptx/.als file, or the .logicx package.
+    public let project: URL
+    public let date: Date?
+}
+
 /// One readable project file. A Logic project has one per alternative.
 public struct ProjectFile: Hashable, Sendable {
     public let url: URL
     public let song: String
     public let daw: DAW
+    /// What a person opens: the file itself, or the .logicx package for Logic.
+    public var project: URL {
+        daw == .logic ? url.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent() : url
+    }
+    /// Song name as written, e.g. "Saydam" (song is its lowercased form, for grouping).
+    public var displayName: String { UsageScanner.displayName(project) }
 }
 
 /// Reads project files (FL Studio, Pro Tools, Logic, Ableton) and finds which plugins they use.
@@ -232,12 +250,17 @@ public enum UsageScanner {
     /// The song a file belongs to: "saydam (autosaved on 14-11-26 at 20h01)_2.flp" -> "saydam",
     /// "mix.bak.051.ptx" -> "mix", "Lost [2023-05-01 101010].als" -> "lost".
     public static func songName(_ url: URL) -> String {
+        displayName(url).lowercased()
+    }
+
+    /// The song name as written, without autosave or backup suffixes.
+    public static func displayName(_ url: URL) -> String {
         var name = url.deletingPathExtension().lastPathComponent
         name = name.replacingOccurrences(of: #"\s*\(autosaved on [^)]*\)(_\d+)?$"#, with: "", options: .regularExpression)
         name = name.replacingOccurrences(of: #"\.bak\.\d+$"#, with: "", options: .regularExpression)
         name = name.replacingOccurrences(of: #"\s*\[[^\]]*\]$"#, with: "", options: .regularExpression)
         name = name.replacingOccurrences(of: #"_\d+$"#, with: "", options: .regularExpression)
-        return name.trimmingCharacters(in: .whitespaces).lowercased()
+        return name.trimmingCharacters(in: .whitespaces)
     }
 
     /// Number of distinct songs among the files.
@@ -300,6 +323,8 @@ public enum UsageScanner {
         var usage: [String: PluginUsage] = Dictionary(uniqueKeysWithValues: placements.map { ($0.id, PluginUsage()) })
         var songs: [String: Set<String>] = [:]   // placement id -> songs using it
         var dawSongs: [String: [DAW: Set<String>]] = [:]
+        // placement id -> (app, song) -> newest project file for it
+        var newest: [String: [String: (file: ProjectFile, date: Date?)]] = [:]
         // Files shared by several plugins (e.g. Waves' WaveShell) say nothing about which one was used.
         func filesOf(_ p: Placement) -> Set<String> {
             var files = formats[p.entry.name.lowercased()]?.files ?? []
@@ -359,12 +384,22 @@ public enum UsageScanner {
                 let id = keys[k].id
                 songs[id, default: []].insert(song)
                 dawSongs[id, default: [:]][files[i].daw, default: []].insert(song)
+                let key = files[i].daw.rawValue + "/" + song
+                if let old = newest[id]?[key], (old.date ?? .distantPast) >= (hit.date ?? .distantPast) {
+                } else {
+                    newest[id, default: [:]][key] = (files[i], hit.date)
+                }
                 if let date = hit.date, date > (usage[id]?.lastUsed ?? .distantPast) { usage[id]?.lastUsed = date }
             }
         }
         progress?(files.count, files.count)
         for (id, set) in songs { usage[id]?.projects = set.count }
         for (id, byDAW) in dawSongs { usage[id]?.songsByDAW = byDAW.mapValues(\.count) }
+        for (id, songs) in newest {
+            usage[id]?.songs = songs.values
+                .map { SongUse(name: $0.file.displayName, daw: $0.file.daw, project: $0.file.project, date: $0.date) }
+                .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        }
         return usage
     }
 }

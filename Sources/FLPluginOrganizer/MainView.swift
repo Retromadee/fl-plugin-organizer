@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import OrganizerCore
 import SwiftUI
@@ -61,6 +62,7 @@ struct ContentView: View {
     @State private var showSidebar = true
     @State private var showProjects = false
     @State private var showFolderNames = false
+    @State private var songsFor: Placement?
     @State private var wide = true
     @AppStorage("appearance") private var appearance = "light"
 
@@ -148,6 +150,7 @@ struct ContentView: View {
             selection.removeAll()
             if new == .largest { sortKey = .size; ascending = false }
         }
+        .sheet(item: $songsFor) { p in SongsSheet(placement: p) }
         .sheet(item: $model.organizePlan) { plan in
             OrganizeSheet(plan: plan, targets: model.targets) { chosen in
                 model.organize(chosen)
@@ -391,7 +394,7 @@ struct ContentView: View {
         ForEach(list) { p in
             PluginRow(placement: p, wide: wide, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
                       selected: selection.contains(p.id),
-                      toggle: { toggle(p.id) }, open: { model.editing = p })
+                      toggle: { toggle(p.id) }, open: { model.editing = p }, showSongs: { songsFor = p })
                 .contextMenu { menu(for: p.id) }
             Divider().overlay(Theme.hairline).padding(.leading, 45)
         }
@@ -426,7 +429,7 @@ struct ContentView: View {
             ForEach(list) { p in
                 PluginCard(placement: p, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
                            selected: selection.contains(p.id),
-                           toggle: { toggle(p.id) }, open: { model.editing = p })
+                           toggle: { toggle(p.id) }, open: { model.editing = p }, showSongs: { songsFor = p })
                     .contextMenu { menu(for: p.id) }
             }
         }
@@ -445,7 +448,10 @@ struct ContentView: View {
     @ViewBuilder
     private func menu(for id: Placement.ID) -> some View {
         let ids = selection.contains(id) ? selection : [id]
-        if ids.count == 1 { Button("Edit…") { model.editing = model.placements.first { $0.id == id } } }
+        if ids.count == 1, let p = model.placements.first(where: { $0.id == id }) {
+            Button("Edit…") { model.editing = p }
+            Button("Show Songs Using It…") { songsFor = p }.disabled((p.projectCount ?? 0) == 0)
+        }
         Divider()
         Button("Remove from FL Studio's lists…") { model.planRemoval(ids, mode: .presets) }
         Button("Uninstall plugin…") { model.planRemoval(ids, mode: .uninstall) }
@@ -852,6 +858,8 @@ struct FolderCard: View {
 
 struct UsageText: View {
     let placement: Placement
+    var onShow: (() -> Void)? = nil
+    @State private var hovering = false
 
     /// "FL Studio: 140 songs, Pro Tools: 12 songs"
     private var breakdown: String {
@@ -864,7 +872,15 @@ struct UsageText: View {
         switch placement.projectCount {
         case nil: Text("…").foregroundStyle(Theme.faint)
         case 0?: Text("Never").foregroundStyle(Theme.muted).help("Not found in any of your projects")
-        case let n?: Text(n == 1 ? "1 song" : "\(n) songs").help(breakdown)
+        case let n?:
+            Button(action: { onShow?() }) {
+                Text(n == 1 ? "1 song" : "\(n) songs")
+                    .underline(hovering, color: Theme.accent)
+                    .foregroundStyle(hovering ? Theme.accent : Theme.ink)
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .help(breakdown + "\nClick to see the songs")
         }
     }
 }
@@ -910,6 +926,7 @@ struct PluginRow: View {
     let selected: Bool
     let toggle: () -> Void
     let open: () -> Void
+    let showSongs: () -> Void
     @State private var hovering = false
 
     private var guess: Bool { placement.categoryBasis == .fallback }
@@ -933,7 +950,7 @@ struct PluginRow: View {
                 .foregroundStyle(guess ? Theme.warn : Theme.ink)
                 .frame(width: Columns.category, alignment: .leading)
                 .help(guess ? "A guess: right-click and choose Edit to fix it" : "From \(placement.basisText.lowercased())")
-            UsageText(placement: placement).frame(width: Columns.usage, alignment: .leading)
+            UsageText(placement: placement, onShow: showSongs).frame(width: Columns.usage, alignment: .leading)
             if wide {
                 Text(placement.lastUsed.map(dateFormat.string(from:)) ?? "—")
                     .foregroundStyle(Theme.muted).frame(width: Columns.lastUsed, alignment: .leading)
@@ -961,6 +978,7 @@ struct PluginCard: View {
     let selected: Bool
     let toggle: () -> Void
     let open: () -> Void
+    let showSongs: () -> Void
     @State private var hovering = false
 
     var body: some View {
@@ -978,7 +996,7 @@ struct PluginCard: View {
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(Capsule().fill(Theme.chip))
             HStack {
-                UsageText(placement: placement)
+                UsageText(placement: placement, onShow: showSongs)
                 Text("·").foregroundStyle(Theme.faint)
                 SizeText(placement: placement)
                 Spacer()
@@ -1000,5 +1018,140 @@ struct PluginCard: View {
         .onHover { hovering = $0 }
         .onTapGesture(count: 2, perform: open)
         .onTapGesture(perform: toggle)
+    }
+}
+
+// MARK: - Songs using a plugin
+
+extension DAW {
+    var shortName: String {
+        switch self {
+        case .flStudio: return "FL"
+        case .proTools: return "Pro Tools"
+        case .logic: return "Logic"
+        case .ableton: return "Live"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .flStudio: return Color(hex: 0xE8851A)
+        case .proTools: return Color(hex: 0x6E56CF)
+        case .logic: return Color(hex: 0x2F8F6B)
+        case .ableton: return Color(hex: 0x3B3F46)
+        }
+    }
+}
+
+struct SongsSheet: View {
+    let placement: Placement
+    @Environment(\.dismiss) private var dismiss
+    @State private var filter: DAW?
+    @State private var search = ""
+
+    private var songs: [SongUse] {
+        placement.songs.filter { (filter == nil || $0.daw == filter) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(placement.name).font(.system(size: 18, weight: .semibold))
+                    Text("Used in \(placement.projectCount ?? 0) \((placement.projectCount ?? 0) == 1 ? "song" : "songs")")
+                        .foregroundStyle(Theme.muted)
+                }
+                Spacer()
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
+                    TextField("Search songs", text: $search).textFieldStyle(.plain)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .frame(width: 190)
+                .background(RoundedRectangle(cornerRadius: 9).fill(Theme.chip))
+            }
+            // One chip per app, with its count: click to show only that app's songs.
+            HStack(spacing: 6) {
+                chip("All", count: placement.songs.count, selected: filter == nil) { filter = nil }
+                ForEach(DAW.allCases, id: \.self) { daw in
+                    let n = placement.songs.filter { $0.daw == daw }.count
+                    if n > 0 { chip(daw.rawValue, count: n, selected: filter == daw, tint: daw.tint) { filter = daw } }
+                }
+            }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(songs) { song in
+                        SongRow(song: song)
+                        Divider().overlay(Theme.hairline)
+                    }
+                }
+            }
+            .frame(minHeight: 260, maxHeight: 420)
+            HStack {
+                Text("Double-click a song to open it.").font(.caption).foregroundStyle(Theme.muted)
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(22)
+        .frame(width: 600)
+        .background(Theme.panel)
+        .foregroundStyle(Theme.ink)
+    }
+
+    private func chip(_ title: String, count: Int, selected: Bool, tint: Color = Theme.accent,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(title)
+                Text("\(count)").foregroundStyle(selected ? .white.opacity(0.8) : Theme.muted)
+            }
+            .font(.system(size: 12.5, weight: .medium))
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .foregroundStyle(selected ? Color.white : Theme.ink)
+            .background(Capsule().fill(selected ? tint : Theme.chip))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct SongRow: View {
+    let song: SongUse
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(song.daw.shortName)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7).padding(.vertical, 3)
+                .background(Capsule().fill(song.daw.tint))
+                .frame(width: 72, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(song.name).font(.system(size: 13.5, weight: .medium)).lineLimit(1)
+                Text((song.project.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
+                    .font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer()
+            Text(song.date.map(dateFormat.string(from:)) ?? "").foregroundStyle(Theme.muted).font(.system(size: 12.5))
+            HStack(spacing: 4) {
+                Button { NSWorkspace.shared.activateFileViewerSelecting([song.project]) } label: {
+                    Image(systemName: "folder")
+                }
+                .help("Show in Finder")
+                Button { NSWorkspace.shared.open(song.project) } label: {
+                    Image(systemName: "arrow.up.forward.app")
+                }
+                .help("Open in \(song.daw.rawValue)")
+            }
+            .buttonStyle(.borderless)
+            .opacity(hovering ? 1 : 0.35)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 48)
+        .background(RoundedRectangle(cornerRadius: 8).fill(hovering ? Theme.rowHover : .clear))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture(count: 2) { NSWorkspace.shared.open(song.project) }
     }
 }

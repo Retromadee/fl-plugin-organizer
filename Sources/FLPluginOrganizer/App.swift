@@ -167,6 +167,7 @@ final class ViewModel: ObservableObject {
                     self.placements[i].projectCount = u.projects
                     self.placements[i].lastUsed = u.lastUsed
                     self.placements[i].songsByDAW = u.songsByDAW
+                    self.placements[i].songs = u.songs
                 }
                 self.usageScanned = true
                 self.songsPerDAW = perDAW
