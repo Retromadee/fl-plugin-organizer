@@ -111,3 +111,33 @@ private func makeDatabase() throws -> URL {
     #expect(placements.count == 3)
     #expect(placements.allSatisfy { $0.entry.companions.contains { $0.pathExtension == "nfo" } })
 }
+
+@Test func existingFoldersAreRespected() throws {
+    let db = try makeDatabase()
+    let fm = FileManager.default
+    let effects = db.appendingPathComponent("Effects")
+    // The user already filed Zork 9000 under their own names.
+    for dir in ["By Category/Weird Stuff", "By Manufacturer/Zork Labs"] {
+        try fm.createDirectory(at: effects.appendingPathComponent(dir), withIntermediateDirectories: true)
+        try fm.copyItem(at: effects.appendingPathComponent("Zork 9000.fst"),
+                        to: effects.appendingPathComponent("\(dir)/Zork 9000.fst"))
+    }
+    let zork = try Organizer.scan(OrganizerOptions(databaseURL: db)).first { $0.entry.name == "Zork 9000" }
+    #expect(zork?.categories == ["Weird Stuff"])
+    #expect(zork?.manufacturer == "Zork Labs")
+    #expect(zork?.categoryBasis == .existing)
+    #expect(zork?.currentFolders.contains("By Manufacturer/Zork Labs") == true)
+
+    let tree = Organizer.folderTree(effects: effects)
+    #expect(tree.map(\.name) == ["By Category", "By Manufacturer"])
+}
+
+@Test func customFolderNames() throws {
+    let db = try makeDatabase()
+    let options = OrganizerOptions(databaseURL: db, categoryFolderName: "FX Types", manufacturerFolderName: "Brands")
+    _ = try Organizer.apply(try Organizer.scan(options), options: options)
+    let effects = db.appendingPathComponent("Effects")
+    #expect(FileManager.default.fileExists(atPath: effects.appendingPathComponent("FX Types/EQ/Pro-Q 4.fst").path))
+    #expect(FileManager.default.fileExists(atPath: effects.appendingPathComponent("Brands/FabFilter/Pro-Q 4.fst").path))
+    #expect(!FileManager.default.fileExists(atPath: effects.appendingPathComponent("By Category").path))
+}

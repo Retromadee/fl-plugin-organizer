@@ -9,7 +9,7 @@ public enum SourceMode: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .favorites: return "My effects (Effects folder)"
+        case .favorites: return "My Effects folder"
         case .installed: return "All installed effects"
         }
     }
@@ -18,6 +18,7 @@ public enum SourceMode: String, CaseIterable, Codable, Sendable {
 /// Why a plugin ended up in a folder.
 public enum Basis: String, Codable, Sendable {
     case override   // your own edit
+    case existing   // where it already sits in your Effects folders
     case known      // bundled list of known plugins
     case metadata   // FL Studio scan data or the plugin bundle itself
     case keyword    // guessed from the plugin's name
@@ -26,6 +27,7 @@ public enum Basis: String, Codable, Sendable {
     public var title: String {
         switch self {
         case .override: return "Your edit"
+        case .existing: return "Your folders"
         case .known: return "Known plugin"
         case .metadata: return "Plugin metadata"
         case .keyword: return "Name match"
@@ -52,6 +54,18 @@ public struct Placement: Identifiable, Hashable, Sendable {
     public var categories: [String]
     public var manufacturerBasis: Basis
     public var categoryBasis: Basis
+    /// Folders (relative to Effects) that already hold a copy, e.g. "By Category/EQ". "" is the Effects folder itself.
+    public var currentFolders: [String] = []
+}
+
+/// A folder inside FL Studio's Effects folder, for showing the current layout.
+public struct FolderNode: Identifiable, Hashable, Sendable {
+    public var id: String { path }
+    public let name: String
+    /// Relative to Effects, e.g. "By Category/EQ".
+    public let path: String
+    public let presetCount: Int
+    public var children: [FolderNode]?
 }
 
 /// A user correction for one plugin, keyed by plugin name.
@@ -70,13 +84,23 @@ public struct OrganizerOptions: Sendable {
     public var moveOriginalsToDefault: Bool
     public var overwrite: Bool
     public var overrides: [String: Override]
+    /// Names of the two folders the presets are grouped into.
+    public var categoryFolderName: String
+    public var manufacturerFolderName: String
+
+    public static let defaultCategoryFolderName = "By Category"
+    public static let defaultManufacturerFolderName = "By Manufacturer"
 
     public init(databaseURL: URL,
                 source: SourceMode = .favorites,
                 moveOriginalsToDefault: Bool = false,
                 overwrite: Bool = false,
-                overrides: [String: Override] = [:]) {
+                overrides: [String: Override] = [:],
+                categoryFolderName: String = OrganizerOptions.defaultCategoryFolderName,
+                manufacturerFolderName: String = OrganizerOptions.defaultManufacturerFolderName) {
         self.databaseURL = databaseURL
+        self.categoryFolderName = categoryFolderName
+        self.manufacturerFolderName = manufacturerFolderName
         self.source = source
         self.moveOriginalsToDefault = moveOriginalsToDefault
         self.overwrite = overwrite

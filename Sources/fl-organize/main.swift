@@ -18,6 +18,8 @@ OPTIONS
                       Effects/Default so the top level stays clean
   --overwrite         Replace copies that already exist
   --undo              Remove what the last run created and put moved files back
+  --category-folder NAME      Name of the categories folder (default "By Category")
+  --manufacturer-folder NAME  Name of the manufacturers folder (default "By Manufacturer")
   --db PATH           Plugin database folder (default: auto-detected)
   --overrides FILE    JSON of corrections, e.g.
                       {"My Plugin": {"categories": ["EQ"], "manufacturer": "Acme"}}
@@ -51,6 +53,8 @@ let undo = flag("--undo")
 let list = flag("--list")
 let dbPath = value("--db")
 let overridesPath = value("--overrides")
+let categoryFolder = value("--category-folder") ?? OrganizerOptions.defaultCategoryFolderName
+let manufacturerFolder = value("--manufacturer-folder") ?? OrganizerOptions.defaultManufacturerFolderName
 if !args.isEmpty { fail("unknown option \(args[0]). See --help.") }
 
 guard let db = dbPath.map({ URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }) ?? Organizer.defaultDatabaseURL() else {
@@ -68,7 +72,8 @@ do {
         ?? Organizer.loadOverrides()
     let options = OrganizerOptions(databaseURL: db, source: installed ? .installed : .favorites,
                                    moveOriginalsToDefault: moveToDefault, overwrite: overwrite,
-                                   overrides: overrides)
+                                   overrides: overrides, categoryFolderName: categoryFolder,
+                                   manufacturerFolderName: manufacturerFolder)
     let placements = try Organizer.scan(options)
 
     print("Plugin database: \(db.path)")
@@ -95,6 +100,13 @@ do {
     }
     table("By Category", cats)
     table("By Manufacturer", makers)
+
+    let missing = placements.filter { p in
+        let targets = p.categories.map { "\(categoryFolder)/\($0)" } + ["\(manufacturerFolder)/\(p.manufacturer)"]
+        return !targets.allSatisfy(p.currentFolders.contains)
+    }
+    print(missing.isEmpty ? "Everything is already in its folders.\n"
+                          : "\(placements.count - missing.count) already in place, \(missing.count) to add.\n")
 
     let guesses = placements.filter { $0.categoryBasis == .fallback || $0.manufacturer == "Unknown" }
     if !guesses.isEmpty {

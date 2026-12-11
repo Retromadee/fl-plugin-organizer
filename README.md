@@ -36,11 +36,18 @@ Requires macOS 13 Ventura or newer on an Apple silicon Mac. On an Intel Mac, [bu
 ## How to use it
 
 1. Open the app. It finds FL Studio's plugin database on its own (`~/Documents/Image-Line/FL Studio/Presets/Plugin database`). If yours is somewhere else, click **Choose…**.
-2. Pick what to organize:
-   - **My effects (Effects folder):** the presets in FL Studio's `Effects` folder. These are the plugins you've marked as favourites in the Plugin Manager.
+2. The **sidebar** shows what's in your Effects folder right now. Click a folder to see the plugins in it.
+3. Pick what to organize:
+   - **My Effects folder:** the presets in FL Studio's `Effects` folder, including any you've already sorted into folders.
    - **All installed effects:** every effect FL Studio has scanned.
-3. Check the list. Rows in **orange** couldn't be matched. **Double-click a row** to set its manufacturer and categories. The app remembers your edits.
-4. Click **Organize**, then restart FL Studio (or refresh the plugin browser).
+4. Check the list. Click a column header to sort by plugin, manufacturer or category.
+   - **In place** means the plugin is already in its folders. Your existing folders always win, so a layout you've already set up is kept as it is.
+   - Rows in **orange** couldn't be matched. **Double-click a row** to set its manufacturer and categories, or to add a category of your own. The app remembers your edits.
+5. Click **Organize**. It adds only the missing copies. Then restart FL Studio (or refresh the plugin browser).
+
+### Your own folder names
+
+By default the two folders are called **By Category** and **By Manufacturer**. Click the **Folders** button to use any names you like, for example `FX Types` and `Brands`. If you've already built folders with other names, enter those names and the app will recognise your layout.
 
 Optional: tick **Move loose presets into "Default"** to tidy the top of the Effects list. The presets you started with go into a `Default` folder, leaving just `By Category`, `By Manufacturer` and `Default`.
 
@@ -57,10 +64,11 @@ For each plugin, in this order:
 | | Manufacturer | Category |
 |---|---|---|
 | 1 | Your own edits | Your own edits |
-| 2 | Built-in list of ~400 known plugins | Built-in list of known plugins |
-| 3 | The vendor FL Studio recorded when it scanned the plugin | The plugin's own VST3 / Audio Unit metadata |
-| 4 | Common name prefixes (`uaudio_`, `bx_`, `kHs` …) | Words in its name (`comp`, `verb`, `delay`, `eq`, `de-ess` …) |
-| 5 | `Unknown` | `Effect` |
+| 2 | The folder it's already in | The folders it's already in |
+| 3 | Built-in list of ~400 known plugins | Built-in list of known plugins |
+| 4 | The vendor FL Studio recorded when it scanned the plugin | The plugin's own VST3 / Audio Unit metadata |
+| 5 | Common name prefixes (`uaudio_`, `bx_`, `kHs` …) | Words in its name (`comp`, `verb`, `delay`, `eq`, `de-ess` …) |
+| 6 | `Unknown` | `Effect` |
 
 Missing a plugin, or one in the wrong place? Add it to [`data/known-plugins.json`](data/known-plugins.json) and open a pull request.
 
@@ -75,6 +83,7 @@ fl-organize --installed --apply     # use every scanned effect
 fl-organize --apply --move-to-default
 fl-organize --undo
 fl-organize --list                  # print every plugin and its folders
+fl-organize --category-folder "FX Types" --manufacturer-folder "Brands" --apply
 fl-organize --help
 ```
 

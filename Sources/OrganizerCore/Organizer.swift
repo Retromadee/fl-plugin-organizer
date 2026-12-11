@@ -1,8 +1,6 @@
 import Foundation
 
 public enum Organizer {
-    public static let categoryFolder = "By Category"
-    public static let manufacturerFolder = "By Manufacturer"
     public static let defaultFolder = "Default"
     static let manifestName = ".fl-plugin-organizer.json"
 
@@ -53,15 +51,81 @@ public enum Organizer {
             throw OrganizerError.noPresets(options.source == .favorites ? options.effectsURL : options.installedEffectsURL)
         }
         let overrides = Dictionary(options.overrides.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
-        return entries.map { classify($0, index: index, overrides: overrides) }
-            .sorted { $0.entry.name.localizedCaseInsensitiveCompare($1.entry.name) == .orderedAscending }
+        let layout = ExistingLayout(options)
+        return entries.map { entry -> Placement in
+            var p = classify(entry, index: index, overrides: overrides, layout: layout)
+            p.currentFolders = layout.folders[entry.name.lowercased()] ?? []
+            return p
+        }
+        .sorted { $0.entry.name.localizedCaseInsensitiveCompare($1.entry.name) == .orderedAscending }
+    }
+
+    /// Where each preset already sits inside the Effects folder.
+    struct ExistingLayout {
+        /// Lowercased plugin name -> folders holding it, relative to Effects ("" = Effects itself).
+        var folders: [String: [String]] = [:]
+        var categories: [String: [String]] = [:]
+        var manufacturer: [String: String] = [:]
+
+        init(_ options: OrganizerOptions) {
+            let effects = options.effectsURL.standardizedFileURL
+            let base = effects.path.hasSuffix("/") ? effects.path : effects.path + "/"
+            guard let walker = FileManager.default.enumerator(at: effects, includingPropertiesForKeys: nil) else { return }
+            for case let url as URL in walker where url.pathExtension.lowercased() == "fst" {
+                let dir = url.deletingLastPathComponent().standardizedFileURL.path
+                let rel = dir.hasPrefix(base) ? String(dir.dropFirst(base.count)) : ""
+                let key = url.deletingPathExtension().lastPathComponent.lowercased()
+                if !(folders[key]?.contains(rel) ?? false) { folders[key, default: []].append(rel) }
+                let parts = rel.split(separator: "/").map(String.init)
+                guard parts.count >= 2 else { continue }
+                if parts[0] == options.categoryFolderName {
+                    if !(categories[key]?.contains(parts[1]) ?? false) { categories[key, default: []].append(parts[1]) }
+                } else if parts[0] == options.manufacturerFolderName {
+                    manufacturer[key] = manufacturer[key] ?? parts[1]
+                }
+            }
+        }
+    }
+
+    /// The folders currently inside Effects, two levels deep, with preset counts.
+    public static func folderTree(effects: URL) -> [FolderNode] {
+        let fm = FileManager.default
+        func fstCount(_ dir: URL) -> Int {
+            guard let walker = fm.enumerator(at: dir, includingPropertiesForKeys: nil) else { return 0 }
+            var n = 0
+            for case let url as URL in walker where url.pathExtension.lowercased() == "fst" { n += 1 }
+            return n
+        }
+        func subfolders(_ dir: URL) -> [URL] {
+            ((try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey],
+                                          options: [.skipsHiddenFiles])) ?? [])
+                .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+                .sorted { $0.lastPathComponent.localizedCaseInsensitiveCompare($1.lastPathComponent) == .orderedAscending }
+        }
+        return subfolders(effects).map { top in
+            let kids = subfolders(top).map {
+                FolderNode(name: $0.lastPathComponent, path: "\(top.lastPathComponent)/\($0.lastPathComponent)",
+                           presetCount: fstCount($0), children: nil)
+            }
+            return FolderNode(name: top.lastPathComponent, path: top.lastPathComponent,
+                              presetCount: fstCount(top), children: kids.isEmpty ? nil : kids)
+        }
     }
 
     static func findEntries(_ options: OrganizerOptions, index: ScanIndex) -> [PluginEntry] {
         var dirs: [URL]
         switch options.source {
         case .favorites:
+            // Loose presets first, then Default, then everything already sorted into folders.
             dirs = [options.effectsURL, options.effectsURL.appendingPathComponent(defaultFolder)]
+            if let walker = FileManager.default.enumerator(at: options.effectsURL, includingPropertiesForKeys: [.isDirectoryKey],
+                                                           options: [.skipsHiddenFiles]) {
+                var nested: [URL] = []
+                for case let url as URL in walker where (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                    nested.append(url)
+                }
+                dirs += nested.sorted { $0.path < $1.path }
+            }
         case .installed:
             // First format wins when a plugin exists in several.
             dirs = ["VST3", "CLAP", "VST", "AudioUnit", "Fruity", "New"]
@@ -95,7 +159,8 @@ public enum Organizer {
         return out
     }
 
-    static func classify(_ entry: PluginEntry, index: ScanIndex, overrides: [String: Override]) -> Placement {
+    static func classify(_ entry: PluginEntry, index: ScanIndex, overrides: [String: Override],
+                         layout: ExistingLayout? = nil) -> Placement {
         let key = entry.name.lowercased()
         let base = Classifier.baseName(entry.name).lowercased()
         let override = overrides[key] ?? overrides[base]
@@ -105,6 +170,8 @@ public enum Organizer {
         var mBasis = Basis.fallback
         if let m = override?.manufacturer, !m.isEmpty {
             manufacturer = m; mBasis = .override
+        } else if let m = layout?.manufacturer[key] {
+            manufacturer = m; mBasis = .existing
         } else if let m = known?.manufacturer {
             manufacturer = m; mBasis = .known
         } else if let v = entry.vendor, !v.isEmpty {
@@ -117,6 +184,8 @@ public enum Organizer {
         var cBasis = Basis.fallback
         if let c = override?.categories, !c.isEmpty {
             categories = c; cBasis = .override
+        } else if let c = layout?.categories[key], !c.isEmpty {
+            categories = c; cBasis = .existing
         } else if let c = known?.categories, !c.isEmpty {
             categories = c; cBasis = .known
         } else if let path = entry.pluginPath, path.hasPrefix("/"),
@@ -149,8 +218,10 @@ public enum Organizer {
         var report = RunReport()
 
         for p in placements {
-            var targets = p.categories.map { "\(categoryFolder)/\(Classifier.folderName($0))" }
-            targets.append("\(manufacturerFolder)/\(Classifier.folderName(p.manufacturer))")
+            let catRoot = Classifier.folderName(options.categoryFolderName)
+            let makerRoot = Classifier.folderName(options.manufacturerFolderName)
+            var targets = p.categories.map { "\(catRoot)/\(Classifier.folderName($0))" }
+            targets.append("\(makerRoot)/\(Classifier.folderName(p.manufacturer))")
             for folder in targets {
                 let dir = effects.appendingPathComponent(folder, isDirectory: true)
                 try fm.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -216,8 +287,18 @@ public enum Organizer {
                 report.moved += 1
             }
         }
-        for top in [categoryFolder, manufacturerFolder, defaultFolder] {
-            pruneEmptyFolders(effects.appendingPathComponent(top))
+        // Remove folders emptied by the undo, walking up toward Effects. Your own empty folders are left alone.
+        var dirs = Set(manifest.created.map { ($0 as NSString).deletingLastPathComponent })
+        if !manifest.moved.isEmpty { dirs.insert(defaultFolder) }
+        for dir in dirs.sorted(by: { $0.count > $1.count }) {
+            var rel = dir
+            while !rel.isEmpty {
+                let url = effects.appendingPathComponent(rel)
+                let rest = ((try? fm.contentsOfDirectory(atPath: url.path)) ?? ["?"]).filter { $0 != ".DS_Store" }
+                guard rest.isEmpty else { break }
+                try? fm.removeItem(at: url)
+                rel = (rel as NSString).deletingLastPathComponent
+            }
         }
         try? fm.removeItem(at: effects.appendingPathComponent(manifestName))
         return report
