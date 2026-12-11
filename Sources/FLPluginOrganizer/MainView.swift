@@ -18,7 +18,7 @@ let dateFormat: DateFormatter = {
 
 /// What the sidebar has selected.
 enum Scope: Hashable {
-    case all, notOrganized, mostUsed, rarelyUsed, neverUsed, needsCheck, largest
+    case all, mostUsed, rarelyUsed, neverUsed, needsCheck, largest
     case folder(String)
     case format(PluginFormat)
     case daw(DAW)
@@ -31,7 +31,6 @@ enum Scope: Hashable {
         case .rarelyUsed: return "Rarely used"
         case .neverUsed: return "Never used"
         case .needsCheck: return "Needs a check"
-        case .notOrganized: return "No category"
         case .largest: return "Largest plugins"
         case .folder(let path): return (path as NSString).lastPathComponent
         case .format(let f): return f == .builtIn ? "Built into FL Studio" : "\(f.rawValue) plugins"
@@ -83,8 +82,7 @@ struct ContentView: View {
         case .mostUsed: return (p.projectCount ?? 0) >= 10
         case .rarelyUsed: return (1...2).contains(p.projectCount ?? -1)
         case .neverUsed: return p.projectCount == 0
-        case .needsCheck: return p.categoryBasis == .fallback || p.manufacturer == "Unknown"
-        case .notOrganized: return !model.inCategory(p)
+        case .needsCheck: return model.needsCheck(p)
         case .largest: return (p.size ?? 0) >= largeSize
         case .folder(let path): return p.currentFolders.contains { $0 == path || $0.hasPrefix(path + "/") }
         case .format(let f): return p.formats.contains(f)
@@ -602,15 +600,15 @@ struct ContentView: View {
                 Button("Uninstall…") { model.planRemoval(selection, mode: .uninstall) }
                     .buttonStyle(SoftButtonStyle())
             }
-            if selection.isEmpty && todo > 0 {
-                Button { scope = .notOrganized } label: {
+            if selection.isEmpty && model.needsReview > 0 && scope != .needsCheck {
+                Button { scope = .needsCheck } label: {
                     HStack(spacing: 6) {
                         Circle().fill(Theme.bad).frame(width: 7, height: 7)
-                        Text("\(todo) not in a category")
+                        Text("\(model.needsReview) need a check")
                     }
                 }
                 .buttonStyle(.plain).foregroundStyle(Theme.bad)
-                .help("Show the plugins that aren't in any category folder yet")
+                .help("Show the plugins with no category yet, or that the app wasn't sure about")
             }
             Button(todo == 0 ? (selection.isEmpty ? "All in a category" : "Already organized")
                    : (selection.isEmpty ? "Organize \(todo)…" : "Organize \(todo) selected…")) {
@@ -754,11 +752,10 @@ struct Sidebar: View {
         switch part {
         case .library:
             row("All plugins", "square.grid.2x2", .all)
-            if count(.notOrganized) > 0 {
-                row("No category", "circle.fill", .notOrganized).foregroundStyle(Theme.bad)
-                    .help("Plugins that aren't in any category folder yet")
+            if count(.needsCheck) > 0 {
+                row("Needs a check", "exclamationmark.circle", .needsCheck)
+                    .help("Plugins with no category yet, or that the app wasn't sure about. Drag them onto a category, or right-click and choose Edit…")
             }
-            if count(.needsCheck) > 0 { row("Needs a check", "exclamationmark.circle", .needsCheck) }
         case .usage:
             Group {
                 row("Most used", "flame", .mostUsed)

@@ -204,9 +204,12 @@ final class ViewModel: ObservableObject {
         return out
     }
 
-    var needsReview: Int {
-        placements.filter { $0.categoryBasis == .fallback || $0.manufacturer == "Unknown" }.count
+    /// Plugins to look at: not in any category folder yet, or the app couldn't tell their category or maker.
+    func needsCheck(_ p: Placement) -> Bool {
+        !inCategory(p) || p.categoryBasis == .fallback || p.manufacturer == "Unknown"
     }
+
+    var needsReview: Int { placements.filter(needsCheck).count }
 
     func chooseDatabase() {
         let panel = NSOpenPanel()

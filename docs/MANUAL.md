@@ -52,7 +52,7 @@ Each has its own folders in FL Studio.
 4. A list shows which plugin goes into which folder. Untick anything you don't want, then confirm.
 5. Restart FL Studio, or refresh its plugin browser, to see the new folders.
 
-Plugins the app wasn't sure about are listed under **Needs a check** in the sidebar.
+**Needs a check** in the sidebar lists every plugin that still needs you: ones with no category yet (red), and ones the app wasn't sure about. Drag them onto a category, your own or a built-in one, and they leave the list.
 
 ## 4. Categories
 
