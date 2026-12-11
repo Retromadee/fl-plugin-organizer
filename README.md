@@ -31,7 +31,7 @@ Channel strips can sit in more than one category, as they do in Pro Tools (e.g. 
 2. Unzip it and drag **FL Plugin Organizer** into Applications.
 3. The first time, **right-click the app → Open → Open**. It isn't notarized by Apple, so a plain double-click shows a warning.
 
-Requires macOS 13 Ventura or newer, on Apple silicon or Intel.
+Requires macOS 13 Ventura or newer on an Apple silicon Mac. On an Intel Mac, [build from source](#build-from-source).
 
 ## How to use it
 
