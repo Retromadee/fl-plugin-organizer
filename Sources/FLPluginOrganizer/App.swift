@@ -83,6 +83,24 @@ final class ViewModel: ObservableObject {
         }
     }
 
+    /// Top-level folders that exist in FL Studio's Effects (or Generators) folder.
+    var existingTopFolders: [String] {
+        guard let url = options?.effectsURL,
+              let names = try? FileManager.default.contentsOfDirectory(atPath: url.path) else { return [] }
+        return names.filter { n in
+            var dir: ObjCBool = false
+            return !n.hasPrefix(".") && FileManager.default.fileExists(atPath: url.appendingPathComponent(n).path, isDirectory: &dir) && dir.boolValue
+        }.sorted()
+    }
+
+    /// Folder names from the settings that don't exist on disk (empty when nothing has been organized yet).
+    var missingFolderNames: [String] {
+        guard let o = options else { return [] }
+        let have = existingTopFolders
+        guard !have.isEmpty else { return [] }
+        return [o.categoryFolderName, o.manufacturerFolderName].filter { !have.contains($0) }
+    }
+
     private func clean(_ name: String, _ fallback: String) -> String {
         let t = name.trimmingCharacters(in: .whitespaces)
         return t.isEmpty ? fallback : t
@@ -96,7 +114,27 @@ final class ViewModel: ObservableObject {
 
     /// Plugins that are missing from at least one of their folders.
     var missing: [Placement] {
-        placements.filter { p in !targets(p).allSatisfy(p.currentFolders.contains) }
+        placements.filter { status($0) == .none }
+    }
+
+    /// Plugins not yet in every folder they could go in (including ones you've only partly sorted).
+    var incomplete: [Placement] {
+        placements.filter { status($0) != .complete }
+    }
+
+    enum FolderStatus { case complete, partial, none }
+
+    /// Whether a plugin is in your folders: in all the folders it fits, in some of them, or in none.
+    /// A plugin you've put in only some (say, just its manufacturer folder) counts as organized:
+    /// your own layout wins.
+    func status(_ p: Placement) -> FolderStatus {
+        let t = targets(p)
+        if t.allSatisfy(p.currentFolders.contains) { return .complete }
+        guard let o = options else { return .none }
+        let mine = p.currentFolders.contains {
+            $0.hasPrefix(o.categoryFolderName + "/") || $0.hasPrefix(o.manufacturerFolderName + "/")
+        }
+        return mine ? .partial : .none
     }
 
     /// Every category name in use, including your own folder names.
@@ -303,8 +341,8 @@ final class ViewModel: ObservableObject {
 
     /// Plugins to organize: the selected ones (only those not yet in place), or every one not yet in place.
     func planOrganize(_ ids: Set<Placement.ID>) {
-        let pool = ids.isEmpty ? placements : placements.filter { ids.contains($0.id) }
-        let items = pool.filter { p in !targets(p).allSatisfy(p.currentFolders.contains) }
+        // Without a selection: only plugins in none of your folders. With one: fill in any folder they're missing from.
+        let items = ids.isEmpty ? missing : incomplete.filter { ids.contains($0.id) }
         guard !items.isEmpty else {
             errorMessage = ids.isEmpty ? "Every plugin is already in its folders."
                 : "The selected plugins are already in their folders."

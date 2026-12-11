@@ -45,7 +45,7 @@ Requires macOS 13 Ventura or newer, on Apple silicon or Intel.
    - **My Effects folder:** the presets in FL Studio's `Effects` folder, including any you've already sorted into folders.
    - **All installed effects:** every effect FL Studio has scanned.
 4. Check the list. Click a column header to sort by plugin, manufacturer or category.
-   - **In place** means the plugin is already in its folders. Your existing folders always win, so a layout you've already set up is kept as it is.
+   - **In place** means the plugin is in all its folders. **In your folders** means you've put it in some of them yourself (say, only its manufacturer folder). That counts as organized, because your own layout always wins. To add it to the rest too, select it and click Organize.
    - Rows in **orange** couldn't be matched (see **Needs a check** in the sidebar). **Double-click a row** to set its manufacturer and categories, or to add a category of your own. Saving puts the plugin in those folders straight away, and the app remembers your edits.
 5. Click **Organize**, or select some plugins first to organize only those. You see exactly which plugins go into which folders, and can untick any. It adds only the missing copies. Then restart FL Studio (or refresh the plugin browser).
 

@@ -7,7 +7,13 @@ import SwiftUI
 struct FolderNamesSheet: View {
     @Binding var category: String
     @Binding var manufacturer: String
+    var existing: [String] = []
     let onDone: () -> Void
+
+    private func missing(_ name: String, _ fallback: String) -> Bool {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        return !existing.isEmpty && !existing.contains(n.isEmpty ? fallback : n)
+    }
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -19,6 +25,13 @@ struct FolderNamesSheet: View {
             Form {
                 TextField("Categories folder", text: $category, prompt: Text(OrganizerOptions.defaultCategoryFolderName))
                 TextField("Manufacturers folder", text: $manufacturer, prompt: Text(OrganizerOptions.defaultManufacturerFolderName))
+            }
+            if missing(category, OrganizerOptions.defaultCategoryFolderName)
+                || missing(manufacturer, OrganizerOptions.defaultManufacturerFolderName) {
+                Label("A folder named here doesn't exist yet, so your plugins will look unorganized. Folders you have: \(existing.joined(separator: ", ")).",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Button("Use defaults") {

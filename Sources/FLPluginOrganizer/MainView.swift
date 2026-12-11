@@ -84,7 +84,7 @@ struct ContentView: View {
         case .rarelyUsed: return (1...2).contains(p.projectCount ?? -1)
         case .neverUsed: return p.projectCount == 0
         case .needsCheck: return p.categoryBasis == .fallback || p.manufacturer == "Unknown"
-        case .notOrganized: return !model.targets(p).allSatisfy(p.currentFolders.contains)
+        case .notOrganized: return model.status(p) == .none
         case .largest: return (p.size ?? 0) >= largeSize
         case .folder(let path): return p.currentFolders.contains { $0 == path || $0.hasPrefix(path + "/") }
         case .format(let f): return p.formats.contains(f)
@@ -104,7 +104,9 @@ struct ContentView: View {
                     || $0.categoryText.localizedCaseInsensitiveContains(search)
             }
         }
-        let inPlace = { (p: Placement) in model.targets(p).allSatisfy(p.currentFolders.contains) }
+        let rank = { (p: Placement) -> Int in
+            switch model.status(p) { case .complete: return 2; case .partial: return 1; case .none: return 0 }
+        }
         list.sort { a, b in
             let order: ComparisonResult
             switch sortKey {
@@ -114,7 +116,7 @@ struct ContentView: View {
             case .usage: order = compare(a.projectCount ?? -1, b.projectCount ?? -1)
             case .lastUsed: order = compare(a.lastUsed ?? .distantPast, b.lastUsed ?? .distantPast)
             case .size: order = compare(a.size ?? -1, b.size ?? -1)
-            case .status: order = compare(inPlace(a) ? 1 : 0, inPlace(b) ? 1 : 0)
+            case .status: order = compare(rank(a), rank(b))
             }
             if order == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
             return ascending ? order == .orderedAscending : order == .orderedDescending
@@ -183,7 +185,8 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showProjects) { ProjectFoldersSheet(model: model) }
         .sheet(isPresented: $showFolderNames) {
-            FolderNamesSheet(category: $model.categoryFolderName, manufacturer: $model.manufacturerFolderName) {
+            FolderNamesSheet(category: $model.categoryFolderName, manufacturer: $model.manufacturerFolderName,
+                             existing: model.existingTopFolders) {
                 model.scan()
             }
         }
@@ -196,12 +199,26 @@ struct ContentView: View {
         }
     }
 
+    /// Shown when a folder name in the settings doesn't exist, which makes organized plugins look unorganized.
+    private var folderNameWarning: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Text("No folder named \(model.missingFolderNames.map { "“\($0)”" }.joined(separator: " or ")) in FL Studio's \(model.kind.folderName) folder, so plugins look unorganized. Check the folder names.")
+                .font(.callout)
+            Spacer()
+            Button("Folder names…") { showFolderNames = true }.buttonStyle(SoftButtonStyle())
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(Color.orange.opacity(0.1))
+    }
+
     private var panel: some View {
         VStack(spacing: 0) {
             topBar
             Divider().overlay(Theme.hairline)
             titleRow
             Divider().overlay(Theme.hairline)
+            if !model.missingFolderNames.isEmpty { folderNameWarning }
             ScrollViewReader { proxy in
             ScrollView {
                 // The column header stays pinned at the top while the list scrolls.
@@ -414,7 +431,7 @@ struct ContentView: View {
         let list = rows
         if list.isEmpty { emptyState.padding(.vertical, 40) }
         ForEach(list) { p in
-            PluginRow(placement: p, wide: wide, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
+            PluginRow(placement: p, wide: wide, status: model.status(p), missingFolders: model.targets(p).filter { !p.currentFolders.contains($0) },
                       selected: selection.contains(p.id),
                       toggle: { toggle(p.id) }, click: { click(p.id, in: list) },
                       open: { model.editing = p }, showSongs: { songsFor = p })
@@ -451,7 +468,7 @@ struct ContentView: View {
         if list.isEmpty { emptyState.padding(.vertical, 40) }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 14)], spacing: 14) {
             ForEach(list) { p in
-                PluginCard(placement: p, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
+                PluginCard(placement: p, status: model.status(p), missingFolders: model.targets(p).filter { !p.currentFolders.contains($0) },
                            selected: selection.contains(p.id),
                            toggle: { toggle(p.id) }, click: { click(p.id, in: list) },
                            open: { model.editing = p }, showSongs: { songsFor = p })
@@ -549,7 +566,7 @@ struct ContentView: View {
 
     private var footer: some View {
         let todo = selection.isEmpty ? model.missing.count
-            : model.missing.filter { selection.contains($0.id) }.count
+            : model.incomplete.filter { selection.contains($0.id) }.count
         return HStack(spacing: 10) {
             if selection.isEmpty {
                 if model.busy { ProgressView().controlSize(.small) }
@@ -1012,13 +1029,23 @@ struct UsageText: View {
 }
 
 struct StatusTag: View {
-    let inPlace: Bool
+    let status: ViewModel.FolderStatus
+    var missingFolders: [String] = []
+
     var body: some View {
         HStack(spacing: 6) {
-            Circle().fill(inPlace ? Theme.good : Theme.faint).frame(width: 7, height: 7)
-            Text(inPlace ? "In place" : "To add")
+            switch status {
+            case .complete: Circle().fill(Theme.good).frame(width: 7, height: 7)
+            case .partial: Circle().strokeBorder(Theme.good, lineWidth: 1.5).frame(width: 7, height: 7)
+            case .none: Circle().fill(Theme.faint).frame(width: 7, height: 7)
+            }
+            Text(status == .complete ? "In place" : status == .partial ? "In your folders" : "To add")
+                .lineLimit(1)
         }
-        .foregroundStyle(inPlace ? Theme.ink : Theme.muted)
+        .foregroundStyle(status == .none ? Theme.muted : Theme.ink)
+        .help(status == .partial
+              ? "Organized by you. It could also go in \(missingFolders.joined(separator: ", ")): select it and click Organize to add it there."
+              : status == .none ? "Not in any of your folders yet" : "In all its folders")
     }
 }
 
@@ -1027,7 +1054,7 @@ enum Columns {
     static let category: CGFloat = 150
     static let usage: CGFloat = 80
     static let lastUsed: CGFloat = 120
-    static let status: CGFloat = 84
+    static let status: CGFloat = 112
     static let size: CGFloat = 76
 }
 
@@ -1048,7 +1075,8 @@ struct SizeText: View {
 struct PluginRow: View {
     let placement: Placement
     let wide: Bool
-    let inPlace: Bool
+    let status: ViewModel.FolderStatus
+    let missingFolders: [String]
     let selected: Bool
     let toggle: () -> Void
     let click: () -> Void
@@ -1083,7 +1111,7 @@ struct PluginRow: View {
                     .foregroundStyle(Theme.muted).frame(width: Columns.lastUsed, alignment: .leading)
             }
             SizeText(placement: placement).frame(width: Columns.size, alignment: .leading)
-            StatusTag(inPlace: inPlace).frame(width: Columns.status, alignment: .leading)
+            StatusTag(status: status, missingFolders: missingFolders).frame(width: Columns.status, alignment: .leading)
         }
         .font(.system(size: 13.5))
         .padding(.horizontal, 16)
@@ -1101,7 +1129,8 @@ struct PluginRow: View {
 
 struct PluginCard: View {
     let placement: Placement
-    let inPlace: Bool
+    let status: ViewModel.FolderStatus
+    let missingFolders: [String]
     let selected: Bool
     let toggle: () -> Void
     let click: () -> Void
@@ -1128,7 +1157,7 @@ struct PluginCard: View {
                 Text("·").foregroundStyle(Theme.faint)
                 SizeText(placement: placement)
                 Spacer()
-                StatusTag(inPlace: inPlace)
+                StatusTag(status: status, missingFolders: missingFolders)
             }
             .font(.system(size: 12.5))
         }
