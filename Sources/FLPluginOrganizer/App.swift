@@ -112,9 +112,9 @@ final class ViewModel: ObservableObject {
         return p.categories.map { "\(o.categoryFolderName)/\($0)" } + ["\(o.manufacturerFolderName)/\(p.manufacturer)"]
     }
 
-    /// Plugins that are missing from at least one of their folders.
+    /// Plugins that aren't in any category folder yet (shown red).
     var missing: [Placement] {
-        placements.filter { status($0) == .none }
+        placements.filter { !inCategory($0) }
     }
 
     /// Plugins not yet in every folder they could go in (including ones you've only partly sorted).
@@ -239,8 +239,8 @@ final class ViewModel: ObservableObject {
                     self.measureSizes()
                     let todo = self.missing.count
                     self.status = todo == 0
-                        ? "\(p.count) \(options.kind.title.lowercased()), all already in their folders"
-                        : "\(p.count) \(options.kind.title.lowercased()), \(todo) not in their folders yet"
+                        ? "\(p.count) \(options.kind.title.lowercased()), all in a category"
+                        : "\(p.count) \(options.kind.title.lowercased()), \(todo) with no category yet"
                 case .failure(OrganizerError.noPresets) where options.source == .favorites && !self.didFallBack:
                     // Nothing loose in Effects yet: show everything FL Studio has scanned instead.
                     self.didFallBack = true
@@ -400,10 +400,10 @@ final class ViewModel: ObservableObject {
 
     /// Plugins to organize: the selected ones (only those not yet in place), or every one not yet in place.
     func planOrganize(_ ids: Set<Placement.ID>) {
-        // Without a selection: only plugins in none of your folders. With one: fill in any folder they're missing from.
+        // Without a selection: the plugins with no category yet. With one: fill in any folder they're missing from.
         let items = ids.isEmpty ? missing : incomplete.filter { ids.contains($0.id) }
         guard !items.isEmpty else {
-            errorMessage = ids.isEmpty ? "Every plugin is already in its folders."
+            errorMessage = ids.isEmpty ? "Every plugin is already in a category."
                 : "The selected plugins are already in their folders."
             return
         }
