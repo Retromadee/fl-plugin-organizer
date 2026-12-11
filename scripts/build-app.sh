@@ -59,5 +59,13 @@ codesign --force --sign - "$DIST/fl-organize"
 
 (cd "$DIST" && ditto -c -k --norsrc --noextattr --keepParent "$APP_NAME.app" "FL-Plugin-Organizer-macOS.zip" \
     && zip -q "fl-organize-macOS.zip" fl-organize)
+# Disk image: drag the app onto the Applications shortcut to install.
+STAGE="$(mktemp -d)"
+ditto --norsrc --noextattr "$APP" "$STAGE/$APP_NAME.app"
+ln -s /Applications "$STAGE/Applications"
+rm -f "$DIST/FL-Plugin-Organizer.dmg"
+hdiutil create -quiet -volname "$APP_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DIST/FL-Plugin-Organizer.dmg"
+rm -rf "$STAGE"
+
 echo "Built:"
 ls -1 "$DIST"
