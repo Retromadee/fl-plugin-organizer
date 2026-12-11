@@ -1,6 +1,8 @@
 # Plugin Organizer
 
-Sort your FL Studio effect plugins into folders **by category** and **by manufacturer**, the way Pro Tools lists them.
+*by Retromade*
+
+Sort your FL Studio effects and instruments into folders **by category** and **by manufacturer**, the way Pro Tools lists them. See which plugins your songs actually use, in FL Studio, Pro Tools, Logic and Ableton, and how much space each one takes.
 
 ![Plugin Organizer](docs/screenshot.png)
 
@@ -22,6 +24,8 @@ Effects
     ├── Waves
     └── …
 ```
+
+Switch to **Instruments** at the top of the sidebar to do the same for FL Studio's instruments (its `Generators` folder): Synth, Sampler, Drums, Keys, Bass, Orchestral, Vocal, Guitar and MIDI.
 
 Channel strips can sit in more than one category, as they do in Pro Tools (e.g. `SSLChannel` is in both **Dynamics** and **EQ**).
 

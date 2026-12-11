@@ -7,10 +7,12 @@ public enum SourceMode: String, CaseIterable, Codable, Sendable {
     /// Every effect FL Studio has scanned (`Plugin database/Installed/Effects`).
     case installed
 
-    public var title: String {
+    public var title: String { title(for: .effects) }
+
+    public func title(for kind: PluginKind) -> String {
         switch self {
-        case .favorites: return "My Effects folder"
-        case .installed: return "All installed effects"
+        case .favorites: return "My \(kind.folderName == "Effects" ? "Effects" : "Generators") folder"
+        case .installed: return "All installed \(kind.title.lowercased())"
         }
     }
 }
@@ -109,6 +111,8 @@ public struct Override: Codable, Hashable, Sendable {
 
 public struct OrganizerOptions: Sendable {
     public var databaseURL: URL
+    /// Effects or instruments (FL Studio's "Generators").
+    public var kind: PluginKind = .effects
     public var source: SourceMode
     public var moveOriginalsToDefault: Bool
     public var overwrite: Bool
@@ -136,9 +140,11 @@ public struct OrganizerOptions: Sendable {
         self.overrides = overrides
     }
 
-    public var effectsURL: URL { databaseURL.appendingPathComponent("Effects", isDirectory: true) }
+    /// The folder being organized: Plugin database/Effects, or Plugin database/Generators for instruments.
+    public var effectsURL: URL { databaseURL.appendingPathComponent(kind.folderName, isDirectory: true) }
+    /// FL Studio's scan of installed plugins of this kind.
     public var installedEffectsURL: URL {
-        databaseURL.appendingPathComponent("Installed/Effects", isDirectory: true)
+        databaseURL.appendingPathComponent("Installed/\(kind.folderName)", isDirectory: true)
     }
 }
 

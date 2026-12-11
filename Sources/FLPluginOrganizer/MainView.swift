@@ -158,6 +158,10 @@ struct ContentView: View {
         .foregroundStyle(Theme.ink)
         .preferredColorScheme(appearance == "light" ? .light : (appearance == "dark" ? .dark : nil))
         .onAppear { model.scan() }
+        .onChange(of: model.kind) { _ in
+            scope = .all
+            selection.removeAll()
+        }
         .onChange(of: scope) { new in
             selection.removeAll()
             if new == .largest { sortKey = .size; ascending = false }
@@ -234,7 +238,7 @@ struct ContentView: View {
     // MARK: Breadcrumb bar
 
     private var crumbs: [(title: String, scope: Scope)] {
-        var out: [(String, Scope)] = [("Effects", .all)]
+        var out: [(String, Scope)] = [(model.kind.title, .all)]
         switch scope {
         case .all: break
         case .folder(let path):
@@ -296,7 +300,7 @@ struct ContentView: View {
             }
             Spacer()
             Picker("Show", selection: $model.source) {
-                ForEach(SourceMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                ForEach(SourceMode.allCases, id: \.self) { Text($0.title(for: model.kind)).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             Menu {
@@ -599,7 +603,10 @@ struct Sidebar: View {
                 Image(systemName: "waveform")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(LinearGradient(colors: [Theme.folderTop, Theme.accent], startPoint: .top, endPoint: .bottom))
-                Text("Plugin Organizer").font(.system(size: 16, weight: .semibold))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Plugin Organizer").font(.system(size: 16, weight: .semibold))
+                    Text("by Retromade").font(.system(size: 11)).foregroundStyle(Theme.muted)
+                }
                 Spacer()
                 Button { withAnimation(.easeOut(duration: 0.2)) { showSidebar = false } } label: {
                     Image(systemName: "sidebar.left")
@@ -609,7 +616,16 @@ struct Sidebar: View {
             }
             .padding(.horizontal, 22)
             .padding(.top, 44)
-            .padding(.bottom, 18)
+            .padding(.bottom, 14)
+
+            // Effects or instruments: each has its own folders in FL Studio.
+            Picker("Plugins", selection: $model.kind) {
+                ForEach(PluginKind.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 18)
+            .padding(.bottom, 6)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
@@ -795,7 +811,7 @@ enum SidebarPart: String, CaseIterable {
         case .daws: return "DAWs"
         case .formats: return "Formats"
         case .categories: return "Categories"
-        case .folders: return "Your Effects folder"
+        case .folders: return "Your folders"
         }
     }
 }

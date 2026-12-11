@@ -13,7 +13,7 @@ struct FolderNamesSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Folder names").font(.title3.bold())
-            Text("Plugins are sorted into these two folders inside FL Studio's Effects folder. If you already have folders with other names, type those names so they're recognised.")
+            Text("Plugins are sorted into these two folders inside FL Studio's Effects and Generators (instruments) folders. If you already have folders with other names, type those names so they're recognised.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Form {
@@ -169,7 +169,7 @@ struct RemoveSheet: View {
     }
     private var explanation: String {
         plan.mode == .presets
-            ? "These preset files will be moved to the Trash, so the plugins disappear from your Effects folders. The plugins stay installed and can still be found in FL Studio's plugin database."
+            ? "These preset files will be moved to the Trash, so the plugins disappear from your folders in FL Studio's browser. The plugins stay installed and can still be found in FL Studio's plugin database."
             : "These plugin files will be moved to the Trash. The plugins will no longer load in FL Studio or other apps that use VST, AU or CLAP. Projects that use them will show them as missing."
     }
 

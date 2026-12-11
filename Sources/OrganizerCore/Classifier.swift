@@ -105,7 +105,10 @@ public enum Classifier {
 
     /// Reads categories from a plugin bundle: VST3 moduleinfo.json, AU Info.plist tags,
     /// or a single unambiguous "Fx|..." string inside a VST3 binary.
-    static func metadataCategories(bundlePath: String) -> [String] {
+    static func metadataCategories(bundlePath: String, kind: PluginKind = .effects) -> [String] {
+        let categories: ([String]) -> [String] = kind == .effects
+            ? { Classifier.categories(fromTags: $0) } : { InstrumentCategories.categories(fromTags: $0) }
+        let marker = kind == .effects ? "Fx" : "Instrument"
         let fm = FileManager.default
         let bundle = URL(fileURLWithPath: bundlePath)
         guard fm.fileExists(atPath: bundle.path) else { return [] }
@@ -117,16 +120,16 @@ public enum Classifier {
                let json = try? JSONSerialization.jsonObject(with: data, options: [.json5Allowed]) as? [String: Any],
                let classes = json["Classes"] as? [[String: Any]] {
                 let tags = classes.compactMap { $0["Sub Categories"] as? [String] }.flatMap { $0 }
-                let cats = categories(fromTags: tags.filter { $0 != "Fx" })
+                let cats = categories(tags.filter { $0 != "Fx" && $0 != "Instrument" })
                 if !cats.isEmpty { return cats }
             }
             let macos = contents.appendingPathComponent("MacOS")
             if let bin = (try? fm.contentsOfDirectory(at: macos, includingPropertiesForKeys: [.fileSizeKey]))?.first,
                let size = try? bin.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 80_000_000,
                let data = try? Data(contentsOf: bin, options: .mappedIfSafe) {
-                let runs = subcategoryStrings(in: data)
+                let runs = subcategoryStrings(in: data, prefix: marker)
                 // Several strings means a shared vendor library: not trustworthy.
-                if runs.count == 1 { return categories(fromTags: Array(runs)) }
+                if runs.count == 1 { return categories(Array(runs)) }
             }
         }
         if bundle.pathExtension.lowercased() == "component" {
@@ -135,15 +138,15 @@ public enum Classifier {
                let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
                let comps = dict["AudioComponents"] as? [[String: Any]] {
                 let tags = comps.compactMap { $0["tags"] as? [String] }.flatMap { $0 }
-                return categories(fromTags: tags)
+                return categories(tags)
             }
         }
         return []
     }
 
     /// Finds null-terminated "Fx|..." strings in a binary without walking every byte.
-    static func subcategoryStrings(in data: Data) -> Set<String> {
-        let marker = Data("\0Fx|".utf8)
+    static func subcategoryStrings(in data: Data, prefix: String = "Fx") -> Set<String> {
+        let marker = Data("\0\(prefix)|".utf8)
         var found = Set<String>()
         var searchStart = data.startIndex
         while found.count < 8, let hit = data.range(of: marker, in: searchStart..<data.endIndex) {
@@ -153,7 +156,7 @@ public enum Classifier {
             searchStart = hit.upperBound
             guard end < data.endIndex, data[end] == 0 else { continue }
             let s = String(decoding: data[start..<end], as: UTF8.self)
-            if s.range(of: #"^Fx(\|[A-Za-z ]+)+$"#, options: .regularExpression) != nil { found.insert(s) }
+            if s.range(of: "^\(prefix)(\\|[A-Za-z ]+)+$", options: .regularExpression) != nil { found.insert(s) }
         }
         return found
     }

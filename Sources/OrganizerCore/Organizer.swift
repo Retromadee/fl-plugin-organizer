@@ -57,7 +57,7 @@ public enum Organizer {
         results.withUnsafeMutableBufferPointer { slots in
             let slots = slots
             DispatchQueue.concurrentPerform(iterations: entries.count) { i in
-                var p = classify(entries[i], index: index, overrides: overrides, layout: layout)
+                var p = classify(entries[i], index: index, overrides: overrides, layout: layout, kind: options.kind)
                 p.currentFolders = layout.folders[entries[i].name.lowercased()] ?? []
                 slots[i] = p
             }
@@ -166,11 +166,13 @@ public enum Organizer {
     }
 
     static func classify(_ entry: PluginEntry, index: ScanIndex, overrides: [String: Override],
-                         layout: ExistingLayout? = nil) -> Placement {
+                         layout: ExistingLayout? = nil, kind: PluginKind = .effects) -> Placement {
         let key = entry.name.lowercased()
         let base = Classifier.baseName(entry.name).lowercased()
         let override = overrides[key] ?? overrides[base]
-        let known = Classifier.known(entry.name)
+        let known: (manufacturer: String?, categories: [String]?)? = kind == .effects
+            ? Classifier.known(entry.name).map { ($0.manufacturer, $0.categories) }
+            : InstrumentCategories.known(entry.name).map { ($0.manufacturer, $0.categories) }
 
         var manufacturer = "Unknown"
         var mBasis = Basis.fallback
@@ -178,7 +180,7 @@ public enum Organizer {
             manufacturer = m; mBasis = .override
         } else if let m = layout?.manufacturer[key] {
             manufacturer = m; mBasis = .existing
-        } else if let m = known?.manufacturer {
+        } else if let m = known?.manufacturer, !m.isEmpty {
             manufacturer = m; mBasis = .known
         } else if let v = entry.vendor, !v.isEmpty {
             manufacturer = Classifier.normalizeVendor(v); mBasis = .metadata
@@ -195,12 +197,13 @@ public enum Organizer {
         } else if let c = known?.categories, !c.isEmpty {
             categories = c; cBasis = .known
         } else if let path = entry.pluginPath, path.hasPrefix("/"),
-                  case let c = Classifier.metadataCategories(bundlePath: path), !c.isEmpty {
+                  case let c = Classifier.metadataCategories(bundlePath: path, kind: kind), !c.isEmpty {
             categories = c; cBasis = .metadata
-        } else if let c = Classifier.keywordCategories(for: entry.name) {
+        } else if let c = kind == .effects ? Classifier.keywordCategories(for: entry.name)
+                    : InstrumentCategories.keywordCategories(for: entry.name) {
             categories = c; cBasis = .keyword
         } else {
-            categories = [Categories.fallback]
+            categories = [kind.fallbackCategory]
         }
         return Placement(entry: entry, manufacturer: manufacturer, categories: categories,
                          manufacturerBasis: mBasis, categoryBasis: cBasis)
@@ -268,14 +271,14 @@ public enum Organizer {
         return report
     }
 
-    public static func canUndo(databaseURL: URL) -> Bool {
-        readManifest(databaseURL.appendingPathComponent("Effects")) != nil
+    public static func canUndo(databaseURL: URL, kind: PluginKind = .effects) -> Bool {
+        readManifest(databaseURL.appendingPathComponent(kind.folderName)) != nil
     }
 
     /// Removes only the files this tool created and moves originals back.
-    public static func undo(databaseURL: URL) throws -> RunReport {
+    public static func undo(databaseURL: URL, kind: PluginKind = .effects) throws -> RunReport {
         let fm = FileManager.default
-        let effects = databaseURL.appendingPathComponent("Effects", isDirectory: true)
+        let effects = databaseURL.appendingPathComponent(kind.folderName, isDirectory: true)
         guard let manifest = readManifest(effects) else { throw OrganizerError.nothingToUndo }
         var report = RunReport()
         for rel in manifest.created {

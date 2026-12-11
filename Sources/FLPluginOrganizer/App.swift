@@ -30,6 +30,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 final class ViewModel: ObservableObject {
     @Published var databaseURL: URL? = Organizer.defaultDatabaseURL()
     @Published var source: SourceMode = .favorites { didSet { scan() } }
+    /// Effects or instruments; remembered between launches.
+    @Published var kind: PluginKind = PluginKind(rawValue: UserDefaults.standard.string(forKey: "kind") ?? "") ?? .effects {
+        didSet {
+            guard kind != oldValue else { return }
+            UserDefaults.standard.set(kind.rawValue, forKey: "kind")
+            placements = []
+            tree = []
+            usageScanned = false
+            sizesMeasured = false
+            didFallBack = false
+            if source == .favorites { scan() } else { source = .favorites }
+        }
+    }
     @Published var moveOriginals = false
     @Published var overwrite = false
     @Published var placements: [Placement] = []
@@ -60,10 +73,12 @@ final class ViewModel: ObservableObject {
 
     var options: OrganizerOptions? {
         databaseURL.map {
-            OrganizerOptions(databaseURL: $0, source: source, moveOriginalsToDefault: moveOriginals,
-                             overwrite: overwrite, overrides: overrides,
-                             categoryFolderName: clean(categoryFolderName, OrganizerOptions.defaultCategoryFolderName),
-                             manufacturerFolderName: clean(manufacturerFolderName, OrganizerOptions.defaultManufacturerFolderName))
+            var o = OrganizerOptions(databaseURL: $0, source: source, moveOriginalsToDefault: moveOriginals,
+                                     overwrite: overwrite, overrides: overrides,
+                                     categoryFolderName: clean(categoryFolderName, OrganizerOptions.defaultCategoryFolderName),
+                                     manufacturerFolderName: clean(manufacturerFolderName, OrganizerOptions.defaultManufacturerFolderName))
+            o.kind = kind
+            return o
         }
     }
 
@@ -85,7 +100,7 @@ final class ViewModel: ObservableObject {
 
     /// Every category name in use, including your own folder names.
     var allCategories: [String] {
-        var out = Categories.all
+        var out = kind.categories
         let catRoot = options?.categoryFolderName
         for node in tree where node.name == catRoot { for c in node.children ?? [] where !out.contains(c.name) { out.append(c.name) } }
         for p in placements { for c in p.categories where !out.contains(c) { out.append(c) } }
@@ -103,7 +118,7 @@ final class ViewModel: ObservableObject {
         panel.message = "Choose FL Studio's \"Plugin database\" folder (Documents › Image-Line › FL Studio › Presets)"
         panel.directoryURL = databaseURL
         if panel.runModal() == .OK, let url = panel.url {
-            databaseURL = url.lastPathComponent == "Effects" ? url.deletingLastPathComponent() : url
+            databaseURL = ["Effects", "Generators"].contains(url.lastPathComponent) ? url.deletingLastPathComponent() : url
             scan()
         }
     }
@@ -116,7 +131,7 @@ final class ViewModel: ObservableObject {
             let result = Result { try Organizer.scan(options) }
             await MainActor.run {
                 self.busy = false
-                self.canUndo = Organizer.canUndo(databaseURL: options.databaseURL)
+                self.canUndo = Organizer.canUndo(databaseURL: options.databaseURL, kind: options.kind)
                 self.tree = Organizer.folderTree(effects: options.effectsURL)
                 switch result {
                 case .success(let p):
@@ -126,8 +141,8 @@ final class ViewModel: ObservableObject {
                     self.measureSizes()
                     let todo = self.missing.count
                     self.status = todo == 0
-                        ? "\(p.count) effects, all already in their folders"
-                        : "\(p.count) effects, \(todo) not in their folders yet"
+                        ? "\(p.count) \(options.kind.title.lowercased()), all already in their folders"
+                        : "\(p.count) \(options.kind.title.lowercased()), \(todo) not in their folders yet"
                 case .failure(OrganizerError.noPresets) where options.source == .favorites && !self.didFallBack:
                     // Nothing loose in Effects yet: show everything FL Studio has scanned instead.
                     self.didFallBack = true
@@ -326,7 +341,7 @@ final class ViewModel: ObservableObject {
             switch mode {
             case .presets:
                 let files = Remover.presetFiles(for: p, effects: effects)
-                if files.isEmpty { plan.blocked.append((p.entry.name, "Not in your Effects folder")) }
+                if files.isEmpty { plan.blocked.append((p.entry.name, "Not in your \(kind.folderName) folder")) }
                 plan.files += files
             case .uninstall:
                 let u = Remover.pluginBundles(for: p, all: placements, includeAAX: true)
@@ -387,7 +402,7 @@ final class ViewModel: ObservableObject {
     func undo() {
         guard let db = databaseURL else { return }
         do {
-            let r = try Organizer.undo(databaseURL: db)
+            let r = try Organizer.undo(databaseURL: db, kind: kind)
             scan()
             status = "Undone: \(r.summary)"
         } catch {

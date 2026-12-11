@@ -12,6 +12,7 @@ USAGE
 
 OPTIONS
   --apply             Create the folders (default: preview only)
+  --instruments       Organize instruments (FL Studio's Generators) instead of effects
   --installed         Use every effect FL Studio has scanned, not just the
                       presets in your Effects folder
   --move-to-default   After copying, move the loose presets in Effects into
@@ -52,6 +53,7 @@ func fail(_ message: String) -> Never {
 if flag("-h") || flag("--help") { print(usage); exit(0) }
 let apply = flag("--apply")
 let installed = flag("--installed")
+let kind: PluginKind = flag("--instruments") ? .instruments : .effects
 let moveToDefault = flag("--move-to-default")
 let overwrite = flag("--overwrite")
 let undo = flag("--undo")
@@ -72,17 +74,18 @@ guard let db = dbPath.map({ URL(fileURLWithPath: ($0 as NSString).expandingTilde
 
 do {
     if undo {
-        let report = try Organizer.undo(databaseURL: db)
+        let report = try Organizer.undo(databaseURL: db, kind: kind)
         print("Undone: \(report.summary)")
         exit(0)
     }
 
     let overrides = overridesPath.map { Organizer.loadOverrides(from: URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath)) }
         ?? Organizer.loadOverrides()
-    let options = OrganizerOptions(databaseURL: db, source: installed ? .installed : .favorites,
+    var options = OrganizerOptions(databaseURL: db, source: installed ? .installed : .favorites,
                                    moveOriginalsToDefault: moveToDefault, overwrite: overwrite,
                                    overrides: overrides, categoryFolderName: categoryFolder,
                                    manufacturerFolderName: manufacturerFolder)
+    options.kind = kind
     let placements = try Organizer.scan(options)
 
     print("Plugin database: \(db.path)")

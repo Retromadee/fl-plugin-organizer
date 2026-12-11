@@ -392,6 +392,32 @@ test("project folders found by Spotlight are grouped") {
           "grouped roots, sample-pack demos skipped, got \(roots.map(\.path))")
 }
 
+test("instruments are organized with their own categories") {
+    let db = try makeDatabase()
+    let generators = db.appendingPathComponent("Generators")
+    try FileManager.default.createDirectory(at: generators, withIntermediateDirectories: true)
+    for name in ["Serum2", "FPC", "Mystery Strings Ensemble", "Zork Machine"] {
+        try Data("FLhd\u{0}\u{7}\(name)\u{7}\u{0}".utf8).write(to: generators.appendingPathComponent("\(name).fst"))
+    }
+    var options = OrganizerOptions(databaseURL: db)
+    options.kind = .instruments
+    check(options.effectsURL.lastPathComponent == "Generators", "instruments live in Generators")
+    let placements = try Organizer.scan(options)
+    let byName = Dictionary(uniqueKeysWithValues: placements.map { ($0.entry.name, $0) })
+    check(placements.count == 4, "only instruments, got \(placements.count)")
+    check(byName["Serum2"]?.categories == ["Synth"] && byName["Serum2"]?.manufacturer == "Xfer Records", "Serum known")
+    check(byName["FPC"]?.categories == ["Drums"], "FPC is drums")
+    check(byName["Mystery Strings Ensemble"]?.categories == ["Orchestral"], "strings by name")
+    check(byName["Zork Machine"]?.categories == ["Instrument"], "unknown falls back to Instrument")
+    let report = try Organizer.apply(placements, options: options)
+    check(report.copied > 0, "copied into Generators")
+    check(FileManager.default.fileExists(atPath: generators.appendingPathComponent("By Category/Synth/Serum2.fst").path),
+          "Generators/By Category/Synth/Serum2.fst")
+    check(!FileManager.default.fileExists(atPath: db.appendingPathComponent("Effects/By Category").path), "Effects untouched")
+    _ = try Organizer.undo(databaseURL: db, kind: .instruments)
+    check(!FileManager.default.fileExists(atPath: generators.appendingPathComponent("By Category").path), "undo for instruments")
+}
+
 test("plugin formats") {
     check(PluginFormat(fileExtension: "component") == .au, "AU")
     check(PluginFormat(fileExtension: "VST3") == .vst3, "VST3")
