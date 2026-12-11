@@ -87,7 +87,7 @@ struct ContentView: View {
         case .folder(let path): return p.currentFolders.contains { $0 == path || $0.hasPrefix(path + "/") }
         case .format(let f): return p.formats.contains(f)
         case .daw(let d): return (p.songsByDAW[d] ?? 0) > 0
-        case .category(let c): return p.categories.contains(c)
+        case .category(let c): return model.categoryFolders(p).contains(c)
         }
     }
 
