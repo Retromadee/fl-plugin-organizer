@@ -137,9 +137,54 @@ final class ViewModel: ObservableObject {
         return mine ? .partial : .none
     }
 
+    /// Categories you added yourself, kept separately for effects and instruments.
+    @Published var customCategories: [String] = []
+    private var customKey: String { "customCategories.\(kind.folderName)" }
+
+    func loadCustomCategories() {
+        customCategories = UserDefaults.standard.stringArray(forKey: customKey) ?? []
+    }
+
+    /// Adds a category of your own. Its folder is made when the first plugin goes in.
+    @discardableResult
+    func addCustomCategory(_ raw: String) -> String? {
+        let name = raw.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "/", with: "-")
+        guard !name.isEmpty else { return nil }
+        if let existing = allCategories.first(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) { return existing }
+        customCategories.append(name)
+        UserDefaults.standard.set(customCategories, forKey: customKey)
+        return name
+    }
+
+    func removeCustomCategory(_ name: String) {
+        customCategories.removeAll { $0 == name }
+        UserDefaults.standard.set(customCategories, forKey: customKey)
+    }
+
+    /// Adds plugins to a category (they keep their other categories) and puts them in its folder.
+    func add(_ ids: [String], to category: String) {
+        var changed: [Placement] = []
+        for id in ids {
+            guard let i = placements.firstIndex(where: { $0.id == id }),
+                  !placements[i].categories.contains(category) else { continue }
+            var cats = placements[i].categories
+            // A plugin that only had the catch-all category moves out of it.
+            if placements[i].categoryBasis == .fallback { cats.removeAll() }
+            cats.append(category)
+            placements[i].categories = cats
+            placements[i].categoryBasis = .override
+            overrides[placements[i].entry.name] = Override(categories: cats, manufacturer: placements[i].manufacturer)
+            changed.append(placements[i])
+        }
+        guard !changed.isEmpty else { return }
+        do { try Organizer.saveOverrides(overrides) } catch { errorMessage = error.localizedDescription }
+        organize(changed)
+    }
+
     /// Every category name in use, including your own folder names.
     var allCategories: [String] {
         var out = kind.categories
+        for c in customCategories where !out.contains(c) { out.append(c) }
         let catRoot = options?.categoryFolderName
         for node in tree where node.name == catRoot { for c in node.children ?? [] where !out.contains(c.name) { out.append(c.name) } }
         for p in placements { for c in p.categories where !out.contains(c) { out.append(c) } }
@@ -164,6 +209,7 @@ final class ViewModel: ObservableObject {
 
     func scan() {
         guard let options else { errorMessage = "Choose FL Studio's Plugin database folder first."; return }
+        loadCustomCategories()
         busy = true
         status = "Scanning…"
         Task.detached {

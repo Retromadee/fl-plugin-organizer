@@ -177,6 +177,7 @@ struct ContentView: View {
         }
         .sheet(item: $model.editing) { placement in
             EditSheet(placement: placement, categories: model.allCategories) { maker, cats in
+                for c in cats where !model.allCategories.contains(c) { model.addCustomCategory(c) }
                 model.save(placement, manufacturer: maker, categories: cats)
             }
         }
@@ -437,6 +438,7 @@ struct ContentView: View {
                       open: { model.editing = p }, showSongs: { songsFor = p })
                 .id(p.id)
                 .contextMenu { menu(for: p.id) }
+                .draggable(dragPayload(p.id)) { dragPreview(p) }
             Divider().overlay(Theme.hairline).padding(.leading, 45)
         }
     }
@@ -474,8 +476,23 @@ struct ContentView: View {
                            open: { model.editing = p }, showSongs: { songsFor = p })
                     .id(p.id)
                     .contextMenu { menu(for: p.id) }
+                    .draggable(dragPayload(p.id)) { dragPreview(p) }
             }
         }
+    }
+
+    /// Dragging a selected plugin drags the whole selection.
+    private func dragPayload(_ id: String) -> String {
+        let ids = selection.contains(id) ? rows.map(\.id).filter(selection.contains) : [id]
+        return pluginDragPrefix + ids.joined(separator: "\n")
+    }
+
+    private func dragPreview(_ p: Placement) -> some View {
+        let n = selection.contains(p.id) ? selection.count : 1
+        return Text(n > 1 ? "\(n) plugins" : p.name)
+            .font(.system(size: 13, weight: .medium))
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pill))
     }
 
     private var emptyState: some View {
@@ -613,6 +630,8 @@ struct Sidebar: View {
     @Binding var showProjects: Bool
     @Binding var showFolderNames: Bool
     @State private var expanded: Set<String> = []
+    @State private var addingCategory = false
+    @State private var newCategory = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -771,7 +790,34 @@ struct Sidebar: View {
             }
         case .categories:
             ForEach(model.allCategories, id: \.self) { c in
-                if count(.category(c)) > 0 { row(c, Categories.icon(for: c), .category(c)) }
+                let custom = model.customCategories.contains(c)
+                if count(.category(c)) > 0 || custom {
+                    CategoryDropRow(title: c, icon: custom ? "tag" : Categories.icon(for: c),
+                                    count: count(.category(c)), selected: scope == .category(c),
+                                    select: { scope = .category(c) },
+                                    drop: { ids in model.add(ids, to: c) })
+                        .contextMenu {
+                            if custom && count(.category(c)) == 0 {
+                                Button("Remove Category") {
+                                    if scope == .category(c) { scope = .all }
+                                    model.removeCustomCategory(c)
+                                }
+                            }
+                        }
+                }
+            }
+            if addingCategory {
+                TextField("Category name", text: $newCategory)
+                    .textFieldStyle(.roundedBorder)
+                    .padding(.horizontal, 12).padding(.vertical, 4)
+                    .onSubmit {
+                        if let c = model.addCustomCategory(newCategory) { scope = .category(c) }
+                        newCategory = ""; addingCategory = false
+                    }
+                    .onExitCommand { newCategory = ""; addingCategory = false }
+            } else {
+                action("New Category", "plus", nil) { addingCategory = true }
+                    .help("Add your own category, then drag plugins onto it")
             }
         case .folders:
             if model.tree.isEmpty {
@@ -898,6 +944,36 @@ struct SidebarSectionView<Content: View>: View {
     }
 
     private var id: String { SidebarPart.allCases.first { $0.title == title }?.rawValue ?? title }
+}
+
+let pluginDragPrefix = "plugin-organizer/plugins\n"
+
+/// A category in the sidebar that plugins can be dropped onto.
+struct CategoryDropRow: View {
+    let title: String
+    let icon: String
+    let count: Int
+    let selected: Bool
+    let select: () -> Void
+    let drop: ([String]) -> Void
+    @State private var targeted = false
+
+    var body: some View {
+        SidebarRow(title: title, icon: icon, count: count, selected: selected, action: select)
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .stroke(Theme.accent, lineWidth: 2)
+                    .opacity(targeted ? 1 : 0)
+            )
+            .dropDestination(for: String.self) { items, _ in
+                let ids = items.filter { $0.hasPrefix(pluginDragPrefix) }
+                    .flatMap { $0.dropFirst(pluginDragPrefix.count).split(separator: "\n").map(String.init) }
+                guard !ids.isEmpty else { return false }
+                drop(ids)
+                return true
+            } isTargeted: { targeted = $0 }
+            .help("Drop plugins here to add them to \(title)")
+    }
 }
 
 struct SidebarRow: View {
