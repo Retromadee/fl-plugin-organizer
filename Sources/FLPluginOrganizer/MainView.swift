@@ -58,6 +58,7 @@ enum Layout { case list, grid }
 
 struct ContentView: View {
     @StateObject private var model = ViewModel()
+    @ObservedObject private var updater = Updater.shared
     @State private var search = ""
     @State private var selection = Set<Placement.ID>()
     @State private var scope: Scope = .all
@@ -160,7 +161,11 @@ struct ContentView: View {
         .background(Theme.canvas.ignoresSafeArea())
         .foregroundStyle(Theme.ink)
         .preferredColorScheme(appearance == "light" ? .light : (appearance == "dark" ? .dark : nil))
-        .onAppear { model.scan() }
+        .onAppear {
+            model.scan()
+            updater.checkInBackground()
+        }
+        .sheet(isPresented: $updater.showSheet) { UpdateSheet(updater: updater) }
         .onChange(of: model.kind) { _ in
             scope = .all
             selection.removeAll()
@@ -655,6 +660,7 @@ struct Sidebar: View {
     @Binding var showSidebar: Bool
     @Binding var showProjects: Bool
     @Binding var showFolderNames: Bool
+    @ObservedObject private var updater = Updater.shared
     @State private var expanded: Set<String> = []
     @State private var addingCategory = false
     @State private var newCategory = ""
@@ -710,6 +716,21 @@ struct Sidebar: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
+                if let r = updater.available {
+                    Button { updater.showSheet = true } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.down.circle.fill")
+                            Text("Update to \(r.version)").fontWeight(.medium)
+                            Spacer()
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12).frame(height: 32)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.accent))
+                    }
+                    .buttonStyle(.plain)
+                    .help("A new version of Plugin Organizer is available")
+                    .padding(.bottom, 6)
+                }
                 action("Project folders", "music.note.list", "\(model.projectFolders.count)") { showProjects = true }
                 action("Folder names", "folder.badge.gearshape", nil) { showFolderNames = true }
             }

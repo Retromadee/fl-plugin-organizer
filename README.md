@@ -14,6 +14,7 @@ A free Mac app that sorts FL Studio's plugin list into folders by **category** a
 - **Shows how much space each plugin takes**, so you can see which ones are worth removing.
 - **Lets you drag plugins into categories**, including categories you make yourself.
 - **Moves anything it removes to the Trash**, so you can put it back.
+- **Updates itself:** when there's a new version, one click installs it.
 
 ## Download
 

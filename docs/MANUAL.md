@@ -15,9 +15,10 @@ Plugin Organizer tidies FL Studio's long plugin list into folders by **category*
 7. [Remove plugins you don't use](#7-remove-plugins-you-dont-use)
 8. [Find your way around](#8-find-your-way-around)
 9. [Folder names](#9-folder-names)
-10. [Is it safe?](#10-is-it-safe)
-11. [Questions](#11-questions)
-12. [For developers](#12-for-developers)
+10. [Updates](#10-updates)
+11. [Is it safe?](#11-is-it-safe)
+12. [Questions](#12-questions)
+13. [For developers](#13-for-developers)
 
 ---
 
@@ -147,14 +148,20 @@ The two main folders are called **By Category** and **By Manufacturer**. To use 
 
 If a name in the settings doesn't match any folder you have, an orange bar appears above the list. Until you fix it, organized plugins look unorganized. Click **Folder names…** in the bar to fix it.
 
-## 10. Is it safe?
+## 10. Updates
+
+The app checks for a new version once a day. When there is one, an **Update to …** button appears at the bottom of the sidebar. Click it, then **Install and Relaunch**: the app downloads the new version, replaces itself and reopens. To check yourself, choose **Plugin Organizer → Check for Updates…**.
+
+The check only asks GitHub for the newest version number. Nothing about you or your plugins is sent.
+
+## 11. Is it safe?
 
 - The app only **adds small shortcut files** (FL Studio presets) to your folders. It never changes the plugins themselves.
 - It doesn't overwrite your existing folders or move what you've already sorted.
 - Anything it removes goes to the Trash.
 - **Undo last run** takes back the last organize.
 
-## 11. Questions
+## 12. Questions
 
 **A plugin is in the wrong category.**
 Right-click it, choose **Edit…** and fix it, or drag it onto the right category. The app remembers your changes.
@@ -167,7 +174,7 @@ Check that its folder is listed under **Project folders**. Songs stored only in 
 
 ---
 
-## 12. For developers
+## 13. For developers
 
 ### How the app decides
 
