@@ -111,7 +111,7 @@ struct ScanIndex {
         var parts = [(name: String, ids: Identifiers)?](repeating: nil, count: nfos.count)
         parts.withUnsafeMutableBufferPointer { slots in
             let slots = slots
-            DispatchQueue.concurrentPerform(iterations: nfos.count) { i in
+            DispatchQueue.concurrentPerform(iterations: nfos.count) { i in autoreleasepool {
                 let nfo = nfos[i]
                 let info = NFO.parse(nfo)
                 let name = (info["ps_name"] ?? nfo.deletingPathExtension().lastPathComponent).lowercased()
@@ -130,7 +130,7 @@ struct ScanIndex {
                     ids.names.insert(String(lower.dropLast()))
                 }
                 slots[i] = (name, ids)
-            }
+            } }
         }
         for case let (name, ids)? in parts {
             out[name, default: Identifiers()].names.formUnion(ids.names)

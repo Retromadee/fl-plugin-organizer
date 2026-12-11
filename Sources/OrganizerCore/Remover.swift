@@ -118,7 +118,7 @@ public enum Remover {
         var results = [Measurement](repeating: Measurement(), count: placements.count)
         results.withUnsafeMutableBufferPointer { slots in
             let slots = slots
-            DispatchQueue.concurrentPerform(iterations: placements.count) { i in
+            DispatchQueue.concurrentPerform(iterations: placements.count) { i in autoreleasepool {
                 let p = placements[i]
                 var m = Measurement()
                 if let path = p.entry.pluginPath, !path.hasPrefix("/") {
@@ -134,7 +134,7 @@ public enum Remover {
                 m.formats = Set(files.compactMap { PluginFormat(fileExtension: ($0 as NSString).pathExtension) })
                 if hasWavesAAX, files.contains(where: { $0.lowercased().contains("waveshell") }) { m.formats.insert(.aax) }
                 slots[i] = m
-            }
+            } }
         }
         var out: [String: Measurement] = [:]
         for (i, m) in results.enumerated() { out[placements[i].id] = m }

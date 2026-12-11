@@ -169,15 +169,13 @@ final class ViewModel: ObservableObject {
         usageStatus = folders.isEmpty ? "Add a projects folder to see usage" : "Reading projects…"
         guard !folders.isEmpty else { return }
         usageTask = Task.detached(priority: .utility) {
-            let usage = UsageScanner.scan(folders: folders, placements: placements,
-                                          installedEffects: installed) { done, total in
+            let report = UsageScanner.report(folders: folders, placements: placements,
+                                             installedEffects: installed) { done, total in
                 if done % 10 == 0 || done == total {
                     Task { @MainActor in self.usageStatus = "Reading projects \(done)/\(total)…" }
                 }
             }
-            let songs = UsageScanner.songCount(in: folders)
-            let perDAW = UsageScanner.songCounts(in: folders)
-            let cloudOnly = UsageScanner.cloudOnlyProjects(in: folders)
+            let usage = report.usage, songs = report.songs, perDAW = report.songsByDAW, cloudOnly = report.cloudOnly
             if Task.isCancelled { return }
             await MainActor.run {
                 for i in self.placements.indices {

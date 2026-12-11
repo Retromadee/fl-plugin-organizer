@@ -111,10 +111,11 @@ do {
 
     if showUsage {
         let folders = projectFolders.isEmpty ? UsageScanner.defaultProjectFolders : projectFolders
-        let usage = UsageScanner.scan(folders: folders, placements: placements,
-                                      installedEffects: options.installedEffectsURL)
-        let files = UsageScanner.songCount(in: folders)
-        let perDAW = UsageScanner.songCounts(in: folders).sorted { $0.value > $1.value }
+        let report = UsageScanner.report(folders: folders, placements: placements,
+                                         installedEffects: options.installedEffectsURL)
+        let usage = report.usage
+        let files = report.songs
+        let perDAW = report.songsByDAW.sorted { $0.value > $1.value }
             .map { "\($0.key.rawValue) \($0.value)" }.joined(separator: ", ")
         let df = DateFormatter(); df.dateStyle = .medium
         print("Usage across \(files) songs (\(perDAW)):")

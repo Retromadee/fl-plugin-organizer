@@ -80,15 +80,15 @@ public enum UsageScanner {
         var names = Set<String>()         // lowercased plugin names
     }
 
-    static func contents(of data: Data, daw: DAW = .flStudio) -> ProjectContents {
+    static func contents(of data: Data, daw: DAW = .flStudio, lengths: NameLengths? = nil) -> ProjectContents {
         switch daw {
         case .proTools:
             let bytes = unscrambleProTools(data)
-            return bytes.withUnsafeBufferPointer { contents(of: $0, proTools: true) }
+            return bytes.withUnsafeBufferPointer { contents(of: $0, proTools: true, lengths: lengths) }
         case .ableton:
             return abletonContents(gunzip(data) ?? data)
         case .flStudio, .logic:
-            return data.withUnsafeBytes { contents(of: $0.bindMemory(to: UInt8.self), proTools: false) }
+            return data.withUnsafeBytes { contents(of: $0.bindMemory(to: UInt8.self), proTools: false, lengths: lengths) }
         }
     }
 
@@ -96,10 +96,73 @@ public enum UsageScanner {
     // Pro Tools writes "<name><4-letter maker code reversed>…", e.g. "UADx Pultec EQP-1A EQxDAUNA3U".
     private static let proToolsCode = try! NSRegularExpression(pattern: #"^(.{3,80}?)x[A-Z]{3}[A-Z0-9]"#)
 
-    static func contents(of bytes: UnsafeBufferPointer<UInt8>, proTools: Bool) -> ProjectContents {
+    /// Lengths (in bytes) of the plugin names being looked for. Text of any other length can't match,
+    /// so it's skipped without ever being turned into a string: that keeps memory use low.
+    struct NameLengths {
+        let lengths: Set<Int>
+        func wants(_ n: Int) -> Bool { lengths.contains(n) }
+    }
+
+    @inline(__always) private static func lower(_ b: UInt8) -> UInt8 { (b >= 0x41 && b <= 0x5A) ? b | 0x20 : b }
+
+    /// True if the bytes contain a plugin file extension such as ".vst3", ".component" or ".aaxplugin".
+    private static func hasPluginExtension(_ bytes: UnsafeBufferPointer<UInt8>, _ start: Int, _ end: Int) -> Bool {
+        let exts: [[UInt8]] = [Array(".vst".utf8), Array(".component".utf8), Array(".clap".utf8),
+                               Array(".dylib".utf8), Array(".aaxplugin".utf8)]
+        var i = start
+        while i < end {
+            if bytes[i] == 0x2E {   // "."
+                for ext in exts where i + ext.count <= end {
+                    var same = true
+                    for k in 1..<ext.count where lower(bytes[i + k]) != ext[k] { same = false; break }
+                    if same { return true }
+                }
+            }
+            i += 1
+        }
+        return false
+    }
+
+    /// Pro Tools' "<name>x<maker code>": an "x" followed by three capitals.
+    private static func hasProToolsCode(_ bytes: UnsafeBufferPointer<UInt8>, _ start: Int, _ end: Int) -> Bool {
+        var i = start + 3
+        while i + 3 < end {
+            if bytes[i] == 0x78, (0x41...0x5A).contains(bytes[i + 1]), (0x41...0x5A).contains(bytes[i + 2]),
+               (0x41...0x5A).contains(bytes[i + 3]) { return true }
+            i += 1
+        }
+        return false
+    }
+
+    private static func starts(_ bytes: UnsafeBufferPointer<UInt8>, _ start: Int, _ end: Int, with prefix: StaticString) -> Bool {
+        let p = UnsafeBufferPointer(start: prefix.utf8Start, count: prefix.utf8CodeUnitCount)
+        guard end - start >= p.count else { return false }
+        for k in 0..<p.count where lower(bytes[start + k]) != p[k] { return false }
+        return true
+    }
+
+    private static func contains(_ bytes: UnsafeBufferPointer<UInt8>, _ start: Int, _ end: Int, _ needle: StaticString) -> Bool {
+        let p = UnsafeBufferPointer(start: needle.utf8Start, count: needle.utf8CodeUnitCount)
+        guard end - start >= p.count else { return false }
+        var i = start
+        while i + p.count <= end {
+            if bytes[i] == p[0] {
+                var same = true
+                for k in 1..<p.count where bytes[i + k] != p[k] { same = false; break }
+                if same { return true }
+            }
+            i += 1
+        }
+        return false
+    }
+
+    /// Finds plugin names and plugin file names in a project's bytes.
+    /// With `lengths`, only text that could be one of those names is kept.
+    static func contents(of bytes: UnsafeBufferPointer<UInt8>, proTools: Bool, lengths: NameLengths? = nil) -> ProjectContents {
         var out = ProjectContents()
         let n = bytes.count
         @inline(__always) func printable(_ b: UInt8) -> Bool { b >= 0x20 && b < 0x7F }
+        func want(_ count: Int) -> Bool { lengths?.wants(count) ?? true }
 
         // ASCII runs: plugin names and file paths of third-party plugins.
         var i = 0
@@ -109,14 +172,18 @@ public enum UsageScanner {
             while i < n && printable(bytes[i]) { i += 1 }
             let length = i - start
             guard length >= 3, length <= 4000 else { continue }
-            let s = String(decoding: UnsafeBufferPointer(rebasing: bytes[start..<i]), as: UTF8.self)
-            if s.contains("<PluginName>") {
+            func text() -> String { String(decoding: UnsafeBufferPointer(rebasing: bytes[start..<i]), as: UTF8.self) }
+
+            if length > 24, contains(bytes, start, i, "<PluginName>") {
+                let s = text()
                 for m in pluginNameTag.matches(in: s, range: NSRange(s.startIndex..., in: s)) {
                     if let r = Range(m.range(at: 1), in: s) { out.names.insert(s[r].lowercased()) }
                 }
             }
             guard length <= 300 else { continue }
-            if s.contains("/") {
+            if contains(bytes, start, i, "/") {
+                guard hasPluginExtension(bytes, start, i) else { continue }
+                let s = text()
                 // Pro Tools: ".../Plug-Ins/FabFilter Pro-Q 4.aaxplugin" -> "fabfilter pro-q 4"
                 if let r = s.range(of: ".aaxplugin", options: .caseInsensitive) {
                     let stem = (String(s[..<r.lowerBound]) as NSString).lastPathComponent.lowercased()
@@ -125,18 +192,27 @@ public enum UsageScanner {
                 if let path = FST.pluginPath(in: [s]) { out.pluginFiles.insert(ScanIndex.fileKey(path)) }
                 continue
             }
-            let lower = s.lowercased()
-            out.names.insert(lower)
-            out.names.insert(String(lower.dropLast()))   // trailing length byte
-            // Plugin IDs such as "com.waves.aax.RTAS.SHUF.S1 Imager": the name is the last part.
-            if lower.hasPrefix("com."), let last = lower.split(separator: ".").last {
-                var name = last.trimmingCharacters(in: .whitespaces)
-                if name.hasSuffix(" aax") { name = String(name.dropLast(4)) }
-                if name.count >= 2 { out.names.insert(name) }
+            // The text itself, or without its last byte (presets end names with a length byte).
+            if want(length) || want(length - 1) {
+                let lower = text().lowercased()
+                if want(length) { out.names.insert(lower) }
+                if want(length - 1) { out.names.insert(String(lower.dropLast())) }
             }
-            if proTools, let m = proToolsCode.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
-               let r = Range(m.range(at: 1), in: s) {
-                out.names.insert(s[r].lowercased())
+            // Plugin IDs such as "com.waves.aax.RTAS.SHUF.S1 Imager": the name is the last part.
+            if starts(bytes, start, i, with: "com.") {
+                let lower = text().lowercased()
+                if let last = lower.split(separator: ".").last {
+                    var name = last.trimmingCharacters(in: .whitespaces)
+                    if name.hasSuffix(" aax") { name = String(name.dropLast(4)) }
+                    if name.count >= 2 { out.names.insert(name) }
+                }
+            }
+            if proTools, hasProToolsCode(bytes, start, i) {
+                let s = text()
+                if let m = proToolsCode.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+                   let r = Range(m.range(at: 1), in: s) {
+                    out.names.insert(s[r].lowercased())
+                }
             }
         }
 
@@ -144,17 +220,26 @@ public enum UsageScanner {
         guard !proTools else { return out }
         for parity in 0..<2 {
             var j = parity
-            var run: [UInt8] = []
+            var runStart = -1, runCount = 0
+            func flush() {
+                if runCount >= 3 && runCount <= 120 && want(runCount) {
+                    var ascii = [UInt8](); ascii.reserveCapacity(runCount)
+                    var k = runStart
+                    for _ in 0..<runCount { ascii.append(bytes[k]); k += 2 }
+                    out.names.insert(String(decoding: ascii, as: UTF8.self).lowercased())
+                }
+                runStart = -1; runCount = 0
+            }
             while j + 1 < n {
-                let b = bytes[j]
-                if bytes[j + 1] == 0 && printable(b) {
-                    run.append(b)
+                if bytes[j + 1] == 0 && printable(bytes[j]) {
+                    if runStart < 0 { runStart = j }
+                    runCount += 1
                 } else {
-                    if run.count >= 3 && run.count <= 120 { out.names.insert(String(decoding: run, as: UTF8.self).lowercased()) }
-                    run.removeAll(keepingCapacity: true)
+                    flush()
                 }
                 j += 2
             }
+            flush()
         }
         return out
     }
@@ -237,13 +322,15 @@ public enum UsageScanner {
         for folder in folders {
             guard let walker = fm.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey],
                                              options: [.skipsHiddenFiles]) else { continue }
-            for case let url as URL in walker {
+            // Free each file's temporary objects right away: these folders can hold many thousands of files.
+            while let next = autoreleasepool(invoking: { walker.nextObject() as? URL }) { autoreleasepool {
+                let url = next
                 guard let daw = DAW(fileExtension: url.pathExtension) else {
                     if isPackFolder(url.lastPathComponent),
                        (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
                         walker.skipDescendants()
                     }
-                    continue
+                    return
                 }
                 if daw == .logic {
                     walker.skipDescendants()
@@ -255,7 +342,7 @@ public enum UsageScanner {
                 } else {
                     add(url, song: songName(url), daw: daw)
                 }
-            }
+            } }
         }
         return out
     }
@@ -352,10 +439,38 @@ public enum UsageScanner {
     /// Usage per placement id.
     /// Pass `installedEffects` (Plugin database/Installed/Effects) so every format of a plugin
     /// counts: a song using the AU version counts the same as one using the VST3.
+    /// Everything one pass over the project folders tells us.
+    public struct Report: Sendable {
+        public var usage: [String: PluginUsage] = [:]
+        /// Distinct songs that were read, in total and per music app.
+        public var songs = 0
+        public var songsByDAW: [DAW: Int] = [:]
+        /// iCloud projects not on this Mac, so not read.
+        public var cloudOnly: [URL] = []
+    }
+
+    /// Walks the folders once and returns usage plus song counts.
+    public static func report(folders: [URL], placements: [Placement], installedEffects: URL? = nil,
+                              progress: ((Int, Int) -> Void)? = nil) -> Report {
+        let all = projects(in: folders)
+        let readable = all.filter(\.isDownloaded)
+        var r = Report()
+        r.usage = scan(files: readable, placements: placements, installedEffects: installedEffects, progress: progress)
+        r.songs = Set(readable.map(\.song)).count
+        r.songsByDAW = Dictionary(grouping: readable, by: \.daw).mapValues { Set($0.map(\.song)).count }
+        r.cloudOnly = all.filter { !$0.isDownloaded }.map(\.url)
+        return r
+    }
+
     public static func scan(folders: [URL], placements: [Placement], installedEffects: URL? = nil,
                             progress: ((Int, Int) -> Void)? = nil) -> [String: PluginUsage] {
+        scan(files: projects(in: folders).filter(\.isDownloaded), placements: placements,
+             installedEffects: installedEffects, progress: progress)
+    }
+
+    static func scan(files: [ProjectFile], placements: [Placement], installedEffects: URL?,
+                     progress: ((Int, Int) -> Void)?) -> [String: PluginUsage] {
         let formats = installedEffects.map(ScanIndex.identifiers(installedEffects:)) ?? [:]
-        let files = projects(in: folders).filter(\.isDownloaded)
         var usage: [String: PluginUsage] = Dictionary(uniqueKeysWithValues: placements.map { ($0.id, PluginUsage()) })
         var songs: [String: Set<String>] = [:]   // placement id -> songs using it
         var dawSongs: [String: [DAW: Set<String>]] = [:]
@@ -388,6 +503,8 @@ public enum UsageScanner {
             for n in key.names { byName[n, default: []].append(k) }
         }
 
+        let lengths = NameLengths(lengths: Set(byName.keys.map(\.utf8.count)))
+
         // Read and match the project files in parallel; each file's result goes to its own slot.
         struct FileHit { var keys = Set<Int>(); var date: Date? }
         var hits = [FileHit?](repeating: nil, count: files.count)
@@ -400,7 +517,7 @@ public enum UsageScanner {
                 // Free each file's temporary strings as soon as it's read, not at the end of the scan.
                 autoreleasepool {
                 if let data = try? Data(contentsOf: file, options: .mappedIfSafe) {
-                    let found = contents(of: data, daw: files[i].daw)
+                    let found = contents(of: data, daw: files[i].daw, lengths: lengths)
                     var hit = FileHit()
                     for f in found.pluginFiles { if let ks = byFile[f] { hit.keys.formUnion(ks) } }
                     for n in found.names { if let ks = byName[n] { hit.keys.formUnion(ks) } }
