@@ -101,7 +101,8 @@ Needs Swift 5.9+ (Xcode or the Command Line Tools).
 git clone https://github.com/Retromadee/fl-plugin-organizer.git
 cd fl-plugin-organizer
 ./scripts/build-app.sh        # → dist/FL Plugin Organizer.app and dist/fl-organize
-swift test                    # needs Xcode
+swift run selftest            # tests that need no Xcode
+swift test                    # full test suite (needs Xcode; runs on GitHub)
 ```
 
 After editing `data/known-plugins.json`, run `python3 scripts/gen-known-plugins.py` to regenerate the Swift table.

@@ -13,6 +13,8 @@ let package = Package(
         .target(name: "OrganizerCore"),
         .executableTarget(name: "fl-organize", dependencies: ["OrganizerCore"]),
         .executableTarget(name: "FLPluginOrganizer", dependencies: ["OrganizerCore"]),
+        // Framework-free tests: `swift run selftest` (works without Xcode).
+        .executableTarget(name: "selftest", dependencies: ["OrganizerCore"]),
         .testTarget(name: "OrganizerCoreTests", dependencies: ["OrganizerCore"]),
     ]
 )

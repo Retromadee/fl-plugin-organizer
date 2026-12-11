@@ -9,11 +9,13 @@ DIST="dist"
 APP="$DIST/$APP_NAME.app"
 
 # Universal (Apple silicon + Intel) needs Xcode; fall back to this Mac's architecture.
-if swift build -c release --arch arm64 --arch x86_64 >/dev/null 2>&1; then
+# Only the app and the CLI: the selftest target needs a debug (testable) build.
+build() { swift build -c release --product FLPluginOrganizer "$@" && swift build -c release --product fl-organize "$@"; }
+if build --arch arm64 --arch x86_64 >/dev/null 2>&1; then
     BIN=".build/apple/Products/Release"
 else
     echo "Universal build unavailable (needs Xcode), building for $(uname -m) only"
-    swift build -c release
+    build
     BIN=".build/release"
 fi
 
