@@ -1,0 +1,104 @@
+# FL Plugin Organizer
+
+Sort your FL Studio effect plugins into folders **by category** and **by manufacturer**, the way Pro Tools lists them.
+
+![FL Plugin Organizer](docs/screenshot.png)
+
+FL Studio's effect list is one long alphabetical pile. This macOS app adds two folders to it:
+
+```
+Effects
+├── By Category
+│   ├── Delay          EchoBoy, ValhallaDelay, H-Delay …
+│   ├── Dynamics       Pro-C 3, CLA-76, The God Particle …
+│   ├── EQ             Pro-Q 4, SSLEQ, Maag EQ4 …
+│   ├── Harmonic       Decapitator, Saturn 2, Black Box HG-2 …
+│   ├── Reverb         ValhallaRoom, Pro-R 2, LittlePlate …
+│   └── …              Modulation, Pitch Shift, Sound Field, DeEss, Noise Reduction, Meter, Effect
+└── By Manufacturer
+    ├── FabFilter
+    ├── Soundtoys
+    ├── Universal Audio
+    ├── Waves
+    └── …
+```
+
+Channel strips can sit in more than one category, as they do in Pro Tools (e.g. `SSLChannel` is in both **Dynamics** and **EQ**).
+
+## Download
+
+1. Go to [**Releases**](../../releases/latest) and download `FL-Plugin-Organizer-macOS.zip`.
+2. Unzip it and drag **FL Plugin Organizer** into Applications.
+3. The first time, **right-click the app → Open → Open**. It isn't notarized by Apple, so a plain double-click shows a warning.
+
+Requires macOS 13 Ventura or newer, on Apple silicon or Intel.
+
+## How to use it
+
+1. Open the app. It finds FL Studio's plugin database on its own (`~/Documents/Image-Line/FL Studio/Presets/Plugin database`). If yours is somewhere else, click **Choose…**.
+2. Pick what to organize:
+   - **My effects (Effects folder):** the presets in FL Studio's `Effects` folder. These are the plugins you've marked as favourites in the Plugin Manager.
+   - **All installed effects:** every effect FL Studio has scanned.
+3. Check the list. Rows in **orange** couldn't be matched. **Double-click a row** to set its manufacturer and categories. The app remembers your edits.
+4. Click **Organize**, then restart FL Studio (or refresh the plugin browser).
+
+Optional: tick **Move loose presets into "Default"** to tidy the top of the Effects list. The presets you started with go into a `Default` folder, leaving just `By Category`, `By Manufacturer` and `Default`.
+
+### Safe to try
+
+- It only **copies** small `.fst` preset files. It never touches your plugins themselves.
+- It doesn't delete anything, and it skips files that already exist unless you tick **Replace existing copies**.
+- **Undo last run** removes only the files the app created and puts moved presets back.
+
+## How it decides
+
+For each plugin, in this order:
+
+| | Manufacturer | Category |
+|---|---|---|
+| 1 | Your own edits | Your own edits |
+| 2 | Built-in list of ~400 known plugins | Built-in list of known plugins |
+| 3 | The vendor FL Studio recorded when it scanned the plugin | The plugin's own VST3 / Audio Unit metadata |
+| 4 | Common name prefixes (`uaudio_`, `bx_`, `kHs` …) | Words in its name (`comp`, `verb`, `delay`, `eq`, `de-ess` …) |
+| 5 | `Unknown` | `Effect` |
+
+Missing a plugin, or one in the wrong place? Add it to [`data/known-plugins.json`](data/known-plugins.json) and open a pull request.
+
+## Command line
+
+The release also includes `fl-organize`, a command-line version:
+
+```sh
+fl-organize                         # preview what would happen
+fl-organize --apply                 # do it
+fl-organize --installed --apply     # use every scanned effect
+fl-organize --apply --move-to-default
+fl-organize --undo
+fl-organize --list                  # print every plugin and its folders
+fl-organize --help
+```
+
+It uses the same edits you saved in the app. You can also pass your own corrections with `--overrides corrections.json`:
+
+```json
+{ "My Plugin": { "categories": ["EQ", "Dynamics"], "manufacturer": "Acme Audio" } }
+```
+
+## Build from source
+
+Needs Swift 5.9+ (Xcode or the Command Line Tools).
+
+```sh
+git clone https://github.com/Retromadee/fl-plugin-organizer.git
+cd fl-plugin-organizer
+./scripts/build-app.sh        # → dist/FL Plugin Organizer.app and dist/fl-organize
+swift test                    # needs Xcode
+```
+
+After editing `data/known-plugins.json`, run `python3 scripts/gen-known-plugins.py` to regenerate the Swift table.
+
+[`original/organize_fl_effects.py`](original/organize_fl_effects.py) is the one-off Python script this project grew from.
+
+## License
+
+MIT. FL Studio is a trademark of Image-Line. Pro Tools is a trademark of Avid. This project isn't affiliated with either.

@@ -1,0 +1,2248 @@
+{
+ "ADPTR Hype": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "ADPTR Audio"
+ },
+ "AL-1": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Naturl Audio"
+ },
+ "API-2500": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "API-2500 Stereo": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Waves"
+ },
+ "API-550A": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "API-550B": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "API-560": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "ATONE": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "AUBandpass": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "AUHipass": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "AULowpass": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "AUSoundIsolation": {
+  "categories": [
+   "Noise Reduction"
+  ]
+ },
+ "Abbey Road Chambers": {
+  "categories": [
+   "Reverb"
+  ]
+ },
+ "Abbey Road Plates": {
+  "categories": [
+   "Reverb"
+  ]
+ },
+ "Abbey Road Saturator Stereo": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Abbey Road TG Mastering": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ]
+ },
+ "Aphex Vintage Exciter Stereo": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Apogee Soft Limit": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "Atoms": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "BABY Audio"
+ },
+ "AudioTrack": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ]
+ },
+ "Auto-Key": {
+  "categories": [
+   "Pitch Shift"
+  ],
+  "manufacturer": "Antares"
+ },
+ "Auto-Tune EFX+": {
+  "categories": [
+   "Pitch Shift"
+  ],
+  "manufacturer": "Antares"
+ },
+ "Auto-Tune Pro": {
+  "categories": [
+   "Pitch Shift"
+  ],
+  "manufacturer": "Antares"
+ },
+ "BA-1 FX Strip": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "BABY Audio"
+ },
+ "BLENDEQ": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "BUSTERse": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "BXQ": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "Bass Rider": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Black Box Analog Design HG-2": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "Black Box Analog Design HG-Q": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "BritChannel": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "C4": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "C4 Stereo": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Waves"
+ },
+ "C6": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "C6-SideChain Stereo": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Waves"
+ },
+ "CHANNEV": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "CHOWTapeModel": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Chowdhury DSP"
+ },
+ "CLA Epic": {
+  "categories": [
+   "Delay",
+   "Reverb"
+  ]
+ },
+ "CLA MixHub": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ]
+ },
+ "CLA MixHub Lite": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ]
+ },
+ "CLA-3A": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "CLA-76": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Clarity Vx - DeReverb Mono": {
+  "categories": [
+   "Noise Reduction"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Comeback Kid": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "BABY Audio"
+ },
+ "Control Surface": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Cradle The God Particle": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Cradle"
+ },
+ "Crystalline": {
+  "categories": [
+   "Reverb"
+  ]
+ },
+ "Crystallizer": {
+  "categories": [
+   "Delay"
+  ]
+ },
+ "Curves AQ": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Decapitator": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "Devil-Loc Deluxe": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "Devil-Loc_Deluxe": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "Distructor": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Doubler2 Stereo": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Drawmer S73": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "EQUO": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "EchoBoy": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "EchoBoyJr": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "Edison": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Effector": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Emphasizer": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "F6": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "F6-RTA": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "F6-RTA Stereo": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Focusrite Red 2 EQ": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Focusrite"
+ },
+ "Focusrite Red 3 Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Focusrite"
+ },
+ "Frequency Shifter": {
+  "categories": [
+   "Modulation"
+  ]
+ },
+ "Frequency Splitter": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fresh Air": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Slate Digital"
+ },
+ "Fruity Balance": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Bass Boost": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Fruity Big Clock": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Blood Overdrive": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Center": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Chorus": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Convolver": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Delay 2": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Delay 3": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Delay Bank": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Fast Dist": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Fast LP": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Filter": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Flanger": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Flangus": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Formula Controller": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Free Filter": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity HTML NoteBook": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Limiter": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Love Philter": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Multiband Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Mute 2": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity NoteBook": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity NoteBook 2": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Notebook": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity PanOMatic": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Panomatic": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Parametric EQ": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Parametric EQ 2": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Peak Controller": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Phase Inverter": {
+  "categories": [
+   "Sound Field"
+  ]
+ },
+ "Fruity Phaser": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Reeverb 2": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Scratcher": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Send": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Soft Clipper": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Spectroman": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Squeeze": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Stereo Enhancer": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Stereo Shaper": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity Vocoder": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity WaveShaper": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity X-Y Controller": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity X-Y-Z Controller": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Fruity dB Meter": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Gross Beat": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Gullfoss": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Gullfoss Master": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "H-Comp Stereo": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Waves"
+ },
+ "H-Delay Stereo": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "Waves"
+ },
+ "H-Reverb": {
+  "categories": [
+   "Reverb"
+  ]
+ },
+ "HEADPHONE LAB": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "beyerdynamic"
+ },
+ "Hardcore": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Harrison Tape Saturator": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Harrison Audio"
+ },
+ "Harrison_3DDelay": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "Harrison Audio"
+ },
+ "IHNY-2": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "ISOL8": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "TBProAudio"
+ },
+ "Insight 2": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "iZotope"
+ },
+ "J37": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "Key Detector Stereo": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Kickstart 2": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Nicky Romero"
+ },
+ "Korvpressor": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Kramer Master Tape": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "L1": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "L2": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "L2-SC": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "L3": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "LX480 Essentials": {
+  "categories": [
+   "Reverb"
+  ]
+ },
+ "Lexicon PSP42x": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "PSP Audioware"
+ },
+ "Lindell 254E": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "Little PrimalTap": {
+  "categories": [
+   "Delay"
+  ]
+ },
+ "LittleAlterBoy": {
+  "categories": [
+   "Pitch Shift"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "LittlePlate": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "LoAir": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "Luxeverb": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "MAXBAX": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "Maag EQ2": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "Maag EQ4": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "Maag EQ4 MS": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "Maag MAGNUM-K": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "Magic Dice": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "BABY Audio"
+ },
+ "MannyM EQ Stereo": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Waves"
+ },
+ "MannyM Tone Shaper": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "MannyM TripleD": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "MasterCheck2": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "NUGEN Audio"
+ },
+ "Maximus": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "MicroShift": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "MiniMeters": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "MiniMeters"
+ },
+ "MoMa": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "Multiband Delay": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "MusePlugin": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Muse"
+ },
+ "MuseRecordingPlugin": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Muse"
+ },
+ "NEQME": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "Nectar 4": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ]
+ },
+ "Neutron 4": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ]
+ },
+ "NewTone": {
+  "categories": [
+   "Pitch Shift"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Newfangled Elevate": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Newfangled Punctuate": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Newfangled Saturate": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Newfangled Audio"
+ },
+ "Newtime": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Newtone": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "OAQ": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "OSS": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "OTT": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Ozone 11 Equalizer": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "iZotope"
+ },
+ "Ozone 12": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "iZotope"
+ },
+ "Ozone 12 Clarity": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Ozone 12 Imager": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "iZotope"
+ },
+ "Ozone 12 Impact": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Ozone 12 Stabilizer": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Ozone 12 Vintage Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "iZotope"
+ },
+ "P42 Climax": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Pulsar Modular"
+ },
+ "PAZ- Analyzer": {
+  "categories": [
+   "Meter"
+  ]
+ },
+ "PAZ- Analyzer Stereo": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Waves"
+ },
+ "PAZ- Frequency": {
+  "categories": [
+   "Meter"
+  ]
+ },
+ "PAZ- Meters": {
+  "categories": [
+   "Meter"
+  ]
+ },
+ "PAZ- Meters Stereo": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Waves"
+ },
+ "PAZ- Position": {
+  "categories": [
+   "Meter"
+  ]
+ },
+ "PanCake 2": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Cableguys"
+ },
+ "PanMan": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "Parallel Aggressor": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Patcher": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "PhaseMistress": {
+  "categories": [
+   "Modulation"
+  ]
+ },
+ "Pitcher": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "PreBOX": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "PrimalTap": {
+  "categories": [
+   "Delay"
+  ]
+ },
+ "Pro-C 2": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Pro-C 3": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "FabFilter"
+ },
+ "Pro-DS": {
+  "categories": [
+   "DeEss"
+  ],
+  "manufacturer": "FabFilter"
+ },
+ "Pro-G": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Pro-L": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Pro-L 2": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "FabFilter"
+ },
+ "Pro-MB": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "FabFilter"
+ },
+ "Pro-Q 2": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Pro-Q 3": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Pro-Q 4": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "FabFilter"
+ },
+ "Pro-R": {
+  "categories": [
+   "Reverb"
+  ]
+ },
+ "Pro-R 2": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "FabFilter"
+ },
+ "Protility": {
+  "categories": [
+   "Meter"
+  ]
+ },
+ "PuigChild 660": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "PuigChild 670": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "PuigTec EQP1A": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "PuigTec MEQ5": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Q-Capture": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Q-Clone": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Q1": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Q10": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Q2": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Q3": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Q4": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Q6": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Q8": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "RBass": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "RBass Stereo": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Waves"
+ },
+ "RChannel": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ]
+ },
+ "RCompressor Stereo": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Waves"
+ },
+ "RDeEsser Stereo": {
+  "categories": [
+   "DeEss"
+  ],
+  "manufacturer": "Waves"
+ },
+ "REAMP": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "RF-16VU COMP": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-1B": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-224 RVRB": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-480R RVRB": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-55A": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-56": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-67 COMP": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-73": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-A80": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-AT12": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-BUS COMP": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-DISS COMP": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RF-E": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Riverflux Audio"
+ },
+ "RVox": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "RVox Stereo": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Waves"
+ },
+ "RX 11 Spectral De-noise": {
+  "categories": [
+   "Noise Reduction"
+  ]
+ },
+ "Radiator": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "Renaissance Axx": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Retro Fi": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "RevO": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "Room041": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "S1 Imager Stereo": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Waves"
+ },
+ "S1 MS Matrix": {
+  "categories": [
+   "Sound Field"
+  ]
+ },
+ "S1 Shuffler": {
+  "categories": [
+   "Sound Field"
+  ]
+ },
+ "SPAN": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Voxengo"
+ },
+ "SPL Free Ranger": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "SSL EV2 Channel Stereo": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ],
+  "manufacturer": "Waves"
+ },
+ "SSL GateVerb": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "SSL"
+ },
+ "SSLChannel Stereo": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ],
+  "manufacturer": "Waves"
+ },
+ "SSLComp Stereo": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Waves"
+ },
+ "SSLEQ Stereo": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Waves"
+ },
+ "SSLGChannel Stereo": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Saturation Knob": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Softube"
+ },
+ "Saturn": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "Saturn 2": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "FabFilter"
+ },
+ "Scheps Omni Channel": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ]
+ },
+ "Serum 2 FX": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Xfer Records"
+ },
+ "Shadow Hills OptoMax": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "ShaperBox 3": {
+  "categories": [
+   "Effect"
+  ]
+ },
+ "Sibilance Stereo": {
+  "categories": [
+   "DeEss"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Sie-Q": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Silencer": {
+  "categories": [
+   "Noise Reduction"
+  ],
+  "manufacturer": "Wide Blue Sound"
+ },
+ "Silk Vocal": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Simplon": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Smack Attack Stereo": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Smooth Operator": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Smooth Operator Pro": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Soothe2": {
+  "categories": [
+   "DeEss"
+  ]
+ },
+ "SoundID Reference Plugin": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Soundgoodizer": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Space Rider Stereo": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Waves"
+ },
+ "SpaceBlender": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "Spaced Out": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "BABY Audio"
+ },
+ "Spectre": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Wavesfactory"
+ },
+ "Spreader": {
+  "categories": [
+   "Sound Field"
+  ]
+ },
+ "StandardCLIP": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "SIR Audio Tools"
+ },
+ "StereoTool": {
+  "categories": [
+   "Sound Field"
+  ]
+ },
+ "Submarine": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "Submerge": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Slate Digital"
+ },
+ "Super VHS": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "BABY Audio"
+ },
+ "SuperPlate": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Soundtoys"
+ },
+ "T-De-Esser 2": {
+  "categories": [
+   "DeEss"
+  ],
+  "manufacturer": "Techivation"
+ },
+ "T-Saturator": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Techivation"
+ },
+ "TAIP": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "BABY Audio"
+ },
+ "TBTECH Kirchhoff-EQ": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "TDR Kotelnikov": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "TDR Nova": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "TDR VOS SlickEQ": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "TSAR-1R Reverb": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Softube"
+ },
+ "The God Particle": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Cradle"
+ },
+ "Tilt EQ": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Techivation"
+ },
+ "Timeless 2": {
+  "categories": [
+   "Delay"
+  ]
+ },
+ "Timeless 3": {
+  "categories": [
+   "Delay"
+  ]
+ },
+ "Trackspacer 2.5": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Transient Processor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Transit 2": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "BABY Audio"
+ },
+ "Tremolator": {
+  "categories": [
+   "Modulation"
+  ]
+ },
+ "TuPRE": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "Tuner": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "UADx 1176 FET Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx 1176 Rev A Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx 1176AE Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx 1176LN Rev E Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx Century Tube Channel Strip": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx Empirical Labs FATSO Jr": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "UADx LA-2 Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx LA-2A Gray Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx LA-2A Silver Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx Pultec EQP-1A EQ": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx Pultec MEQ-5 EQ": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx Pure Plate Reverb": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UADx Verve Analog Machines Essentials": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "UnFairchild": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "Unisum": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Tone Projects"
+ },
+ "VBC FG-Red": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Slate Digital"
+ },
+ "VComp Stereo": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Waves"
+ },
+ "VEQ3": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "VEQ4": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "VFX Color Mapper": {
+  "manufacturer": "Image-Line"
+ },
+ "VFX Envelope": {
+  "manufacturer": "Image-Line"
+ },
+ "VFX Key Mapper": {
+  "manufacturer": "Image-Line"
+ },
+ "VFX Keyboard Splitter": {
+  "manufacturer": "Image-Line"
+ },
+ "VFX Level Scaler": {
+  "manufacturer": "Image-Line"
+ },
+ "VM AirEQ Air": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Slate Digital"
+ },
+ "VM AirEQ Earth": {
+  "categories": [
+   "EQ"
+  ],
+  "manufacturer": "Slate Digital"
+ },
+ "VM FG-Bomber": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Slate Digital"
+ },
+ "VM Revival": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Slate Digital"
+ },
+ "VM The Monster": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Slate Digital"
+ },
+ "VM Trimmer": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Slate Digital"
+ },
+ "VU Meter Stereo": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Waves"
+ },
+ "VUMTdeluxe": {
+  "categories": [
+   "Meter"
+  ]
+ },
+ "Valhalla VintageVerb": {
+  "categories": [
+   "Reverb"
+  ]
+ },
+ "ValhallaDelay": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "Valhalla DSP"
+ },
+ "ValhallaFreqEcho": {
+  "categories": [
+   "Delay"
+  ],
+  "manufacturer": "Valhalla DSP"
+ },
+ "ValhallaFutureVerb": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Valhalla DSP"
+ },
+ "ValhallaPlate": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Valhalla DSP"
+ },
+ "ValhallaRoom": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Valhalla DSP"
+ },
+ "ValhallaShimmer": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Valhalla DSP"
+ },
+ "ValhallaSpaceModulator": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Valhalla DSP"
+ },
+ "ValhallaSupermassive": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Valhalla DSP"
+ },
+ "ValhallaUberMod": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Valhalla DSP"
+ },
+ "ValhallaVintageVerb": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Valhalla DSP"
+ },
+ "VariMoon": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "VerbSuite Classics": {
+  "categories": [
+   "Reverb"
+  ],
+  "manufacturer": "Slate Digital"
+ },
+ "Vertigo VSC-2": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Vertigo VSM-3": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "Vertigo VSS-2": {
+  "categories": [
+   "Sound Field"
+  ]
+ },
+ "Vintage Chorus": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Vintage Phaser": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Vitamin": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "Vocal Bender Stereo": {
+  "categories": [
+   "Pitch Shift"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Vocal Rider": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "Vocodex": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Volcano 2": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "Volcano 3": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "WLM Plus": {
+  "categories": [
+   "Meter"
+  ]
+ },
+ "WNS": {
+  "categories": [
+   "Noise Reduction"
+  ]
+ },
+ "Warp": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "BABY Audio"
+ },
+ "Wave Candy": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "Waves Tune Real-Time": {
+  "categories": [
+   "Pitch Shift"
+  ]
+ },
+ "Waves Tune Real-Time Stereo": {
+  "categories": [
+   "Pitch Shift"
+  ],
+  "manufacturer": "Waves"
+ },
+ "Wider": {
+  "categories": [
+   "Sound Field"
+  ],
+  "manufacturer": "Polyverse Music"
+ },
+ "YALA": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Analog Obsession"
+ },
+ "Youlean Loudness Meter 2": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Youlean"
+ },
+ "ZGameEditor Visualizer": {
+  "categories": [
+   "Effect"
+  ],
+  "manufacturer": "Image-Line"
+ },
+ "bx_blackdist2": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "bx_boom": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "bx_cleansweep V2": {
+  "categories": [
+   "EQ"
+  ]
+ },
+ "bx_console N": {
+  "categories": [
+   "Dynamics",
+   "EQ"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "bx_distorange": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "bx_masterdesk Classic": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "bx_meter": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Plugin Alliance"
+ },
+ "bx_rockrack V3 Player": {
+  "categories": [
+   "Harmonic"
+  ]
+ },
+ "bx_solo": {
+  "categories": [
+   "Sound Field"
+  ]
+ },
+ "dbx-160": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "dpMeter5": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "TBProAudio"
+ },
+ "kHs Compactor": {
+  "categories": [
+   "Dynamics"
+  ]
+ },
+ "kHs Compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Kilohearts"
+ },
+ "kHs Ensemble": {
+  "categories": [
+   "Modulation"
+  ],
+  "manufacturer": "Kilohearts"
+ },
+ "kHs Gain": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "Kilohearts"
+ },
+ "kHs Pitch Shifter": {
+  "categories": [
+   "Pitch Shift"
+  ],
+  "manufacturer": "Kilohearts"
+ },
+ "kHs Stereo": {
+  "categories": [
+   "Sound Field"
+  ]
+ },
+ "kHs Transient Shaper": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Kilohearts"
+ },
+ "mvMeter2": {
+  "categories": [
+   "Meter"
+  ],
+  "manufacturer": "TBProAudio"
+ },
+ "soothe3": {
+  "categories": [
+   "Noise Reduction"
+  ],
+  "manufacturer": "oeksound"
+ },
+ "uaudio_610_a": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "uaudio_oxide_tape": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "uaudio_showtime_amp": {
+  "categories": [
+   "Harmonic"
+  ],
+  "manufacturer": "Universal Audio"
+ },
+ "uaudio_ssl_g_bus_compressor": {
+  "categories": [
+   "Dynamics"
+  ],
+  "manufacturer": "Universal Audio"
+ }
+}

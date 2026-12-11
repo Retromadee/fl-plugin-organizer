@@ -1,0 +1,114 @@
+import Foundation
+import OrganizerCore
+
+let usage = """
+fl-organize: sort FL Studio effect presets into Pro Tools-style folders.
+
+Creates "By Category" and "By Manufacturer" folders inside FL Studio's
+Plugin database/Effects folder. Without --apply it only shows the plan.
+
+USAGE
+  fl-organize [options]
+
+OPTIONS
+  --apply             Create the folders (default: preview only)
+  --installed         Use every effect FL Studio has scanned, not just the
+                      presets in your Effects folder
+  --move-to-default   After copying, move the loose presets in Effects into
+                      Effects/Default so the top level stays clean
+  --overwrite         Replace copies that already exist
+  --undo              Remove what the last run created and put moved files back
+  --db PATH           Plugin database folder (default: auto-detected)
+  --overrides FILE    JSON of corrections, e.g.
+                      {"My Plugin": {"categories": ["EQ"], "manufacturer": "Acme"}}
+                      (default: the app's overrides, if any)
+  --list              Print every plugin with its folders
+  -h, --help          Show this help
+"""
+
+var args = Array(CommandLine.arguments.dropFirst())
+func flag(_ name: String) -> Bool {
+    if let i = args.firstIndex(of: name) { args.remove(at: i); return true }
+    return false
+}
+func value(_ name: String) -> String? {
+    guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+    let v = args[i + 1]
+    args.removeSubrange(i...(i + 1))
+    return v
+}
+func fail(_ message: String) -> Never {
+    FileHandle.standardError.write(Data("error: \(message)\n".utf8))
+    exit(1)
+}
+
+if flag("-h") || flag("--help") { print(usage); exit(0) }
+let apply = flag("--apply")
+let installed = flag("--installed")
+let moveToDefault = flag("--move-to-default")
+let overwrite = flag("--overwrite")
+let undo = flag("--undo")
+let list = flag("--list")
+let dbPath = value("--db")
+let overridesPath = value("--overrides")
+if !args.isEmpty { fail("unknown option \(args[0]). See --help.") }
+
+guard let db = dbPath.map({ URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }) ?? Organizer.defaultDatabaseURL() else {
+    fail("couldn't find FL Studio's Plugin database. Pass it with --db.")
+}
+
+do {
+    if undo {
+        let report = try Organizer.undo(databaseURL: db)
+        print("Undone: \(report.summary)")
+        exit(0)
+    }
+
+    let overrides = overridesPath.map { Organizer.loadOverrides(from: URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath)) }
+        ?? Organizer.loadOverrides()
+    let options = OrganizerOptions(databaseURL: db, source: installed ? .installed : .favorites,
+                                   moveOriginalsToDefault: moveToDefault, overwrite: overwrite,
+                                   overrides: overrides)
+    let placements = try Organizer.scan(options)
+
+    print("Plugin database: \(db.path)")
+    print("Presets: \(placements.count)\n")
+
+    if list {
+        for p in placements {
+            print("\(p.entry.name)\t\(p.categories.joined(separator: ", "))\t\(p.manufacturer)\t(\(p.categoryBasis.title))")
+        }
+        print("")
+    }
+
+    func table(_ title: String, _ counts: [String: Int]) {
+        print(title)
+        for (name, n) in counts.sorted(by: { $0.key.localizedCaseInsensitiveCompare($1.key) == .orderedAscending }) {
+            print("  \(name): \(n)")
+        }
+        print("")
+    }
+    var cats: [String: Int] = [:], makers: [String: Int] = [:]
+    for p in placements {
+        p.categories.forEach { cats[$0, default: 0] += 1 }
+        makers[p.manufacturer, default: 0] += 1
+    }
+    table("By Category", cats)
+    table("By Manufacturer", makers)
+
+    let guesses = placements.filter { $0.categoryBasis == .fallback || $0.manufacturer == "Unknown" }
+    if !guesses.isEmpty {
+        print("Worth checking (no match found): " + guesses.map(\.entry.name).joined(separator: ", "))
+        print("")
+    }
+
+    if apply {
+        let report = try Organizer.apply(placements, options: options)
+        report.messages.forEach { print($0) }
+        print("Done: \(report.summary). Restart FL Studio or refresh the plugin browser to see the folders.")
+    } else {
+        print("Preview only. Run again with --apply to create the folders.")
+    }
+} catch {
+    fail(error.localizedDescription)
+}

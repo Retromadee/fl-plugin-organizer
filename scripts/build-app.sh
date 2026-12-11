@@ -1,0 +1,58 @@
+#!/bin/bash
+# Builds dist/FL Plugin Organizer.app, dist/fl-organize and zips for a GitHub release.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+VERSION="${VERSION:-1.0.0}"
+APP_NAME="FL Plugin Organizer"
+DIST="dist"
+APP="$DIST/$APP_NAME.app"
+
+# Universal (Apple silicon + Intel) needs Xcode; fall back to this Mac's architecture.
+if swift build -c release --arch arm64 --arch x86_64 >/dev/null 2>&1; then
+    BIN=".build/apple/Products/Release"
+else
+    echo "Universal build unavailable (needs Xcode), building for $(uname -m) only"
+    swift build -c release
+    BIN=".build/release"
+fi
+
+rm -rf "$DIST"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN/FLPluginOrganizer" "$APP/Contents/MacOS/$APP_NAME"
+cp "$BIN/fl-organize" "$DIST/fl-organize"
+
+ICONSET="$(mktemp -d)/AppIcon.iconset"
+swift scripts/make-icon.swift "$ICONSET"
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>$APP_NAME</string>
+    <key>CFBundleDisplayName</key><string>$APP_NAME</string>
+    <key>CFBundleExecutable</key><string>$APP_NAME</string>
+    <key>CFBundleIdentifier</key><string>io.github.retromadee.fl-plugin-organizer</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>$VERSION</string>
+    <key>CFBundleVersion</key><string>$VERSION</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>FL Plugin Organizer reads and organizes FL Studio's plugin database in your Documents folder.</string>
+</dict>
+</plist>
+PLIST
+
+# Ad-hoc signature: runs locally; downloaders need right-click > Open the first time.
+codesign --force --deep --sign - "$APP"
+codesign --force --sign - "$DIST/fl-organize"
+
+(cd "$DIST" && ditto -c -k --keepParent "$APP_NAME.app" "FL-Plugin-Organizer-macOS.zip" \
+    && zip -q "fl-organize-macOS.zip" fl-organize)
+echo "Built:"
+ls -1 "$DIST"
