@@ -25,7 +25,9 @@ OPTIONS
                       {"My Plugin": {"categories": ["EQ"], "manufacturer": "Acme"}}
                       (default: the app's overrides, if any)
   --list              Print every plugin with its folders
-  --usage             Count how many FL Studio projects use each plugin
+  --usage             Count how many songs use each plugin (FL Studio, Pro Tools,
+                      Logic and Ableton projects)
+  --sizes             List plugins by disk space (all formats, AAX included)
                       (reads ~/Documents/Image-Line/FL Studio/Projects, or --projects)
   --projects PATH     A projects folder to read for --usage (repeatable)
   -h, --help          Show this help
@@ -55,6 +57,7 @@ let overwrite = flag("--overwrite")
 let undo = flag("--undo")
 let list = flag("--list")
 let showUsage = flag("--usage")
+let showSizes = flag("--sizes")
 var projectFolders: [URL] = []
 while let p = value("--projects") { projectFolders.append(URL(fileURLWithPath: (p as NSString).expandingTildeInPath)) }
 let dbPath = value("--db")
@@ -92,13 +95,26 @@ do {
         print("")
     }
 
+    if showSizes {
+        let sizes = Remover.sizes(of: placements)
+        let total = sizes.values.reduce(0, +)
+        let fmt = ByteCountFormatter()
+        print("Plugin files take \(fmt.string(fromByteCount: total)) (\(sizes.count) plugins measured):")
+        for p in placements.sorted(by: { (sizes[$0.id] ?? -1) > (sizes[$1.id] ?? -1) }) {
+            print("  \(sizes[p.id].map(fmt.string(fromByteCount:)) ?? "shared/built-in")\t\(p.entry.name)")
+        }
+        print("")
+    }
+
     if showUsage {
         let folders = projectFolders.isEmpty ? UsageScanner.defaultProjectFolders : projectFolders
         let usage = UsageScanner.scan(folders: folders, placements: placements,
                                       installedEffects: options.installedEffectsURL)
         let files = UsageScanner.songCount(in: folders)
+        let perDAW = UsageScanner.songCounts(in: folders).sorted { $0.value > $1.value }
+            .map { "\($0.key.rawValue) \($0.value)" }.joined(separator: ", ")
         let df = DateFormatter(); df.dateStyle = .medium
-        print("Usage across \(files) projects:")
+        print("Usage across \(files) songs (\(perDAW)):")
         for p in placements.sorted(by: { (usage[$0.id]?.projects ?? 0) > (usage[$1.id]?.projects ?? 0) }) {
             let u = usage[p.id] ?? PluginUsage()
             print("  \(u.projects)\t\(u.lastUsed.map(df.string(from:)) ?? "never")\t\(p.entry.name)")

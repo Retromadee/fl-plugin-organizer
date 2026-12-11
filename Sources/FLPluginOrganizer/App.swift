@@ -122,6 +122,7 @@ final class ViewModel: ObservableObject {
                 case .success(let p):
                     self.placements = p
                     self.scanUsage()
+                    self.measureSizes()
                     let todo = self.missing.count
                     self.status = todo == 0
                         ? "\(p.count) effects, all already in their folders"
@@ -158,14 +159,17 @@ final class ViewModel: ObservableObject {
                 }
             }
             let songs = UsageScanner.songCount(in: folders)
+            let perDAW = UsageScanner.songCounts(in: folders)
             if Task.isCancelled { return }
             await MainActor.run {
                 for i in self.placements.indices {
                     let u = usage[self.placements[i].id] ?? PluginUsage()
                     self.placements[i].projectCount = u.projects
                     self.placements[i].lastUsed = u.lastUsed
+                    self.placements[i].songsByDAW = u.songsByDAW
                 }
                 self.usageScanned = true
+                self.songsPerDAW = perDAW
                 self.usageStatus = "Usage from \(songs) songs"
             }
         }
@@ -176,11 +180,78 @@ final class ViewModel: ObservableObject {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.message = "Choose folders that contain your FL Studio projects (.flp)"
+        panel.message = "Choose folders with your projects: FL Studio, Pro Tools, Logic or Ableton Live"
         if panel.runModal() == .OK {
             for url in panel.urls where !projectFolders.contains(url) { projectFolders.append(url) }
             scanUsage()
         }
+    }
+
+    @Published var songsPerDAW: [DAW: Int] = [:]
+    @Published var findingProjects = false
+
+    /// Uses Spotlight to find folders with projects from any supported music app.
+    func findProjectFolders() {
+        findingProjects = true
+        Task.detached(priority: .userInitiated) {
+            let found = UsageScanner.findProjectFolders()
+            await MainActor.run {
+                self.findingProjects = false
+                let existing = self.projectFolders.map(\.standardizedFileURL.path)
+                let new = found.filter { url in
+                    !existing.contains { url.path == $0 || url.path.hasPrefix($0 + "/") }
+                }
+                if new.isEmpty {
+                    self.errorMessage = "No new project folders found."
+                } else {
+                    // A found folder that contains one already listed replaces it.
+                    self.projectFolders.removeAll { old in new.contains { old.path.hasPrefix($0.path + "/") } }
+                    self.projectFolders += new
+                }
+            }
+        }
+    }
+
+    // MARK: Size
+
+    @Published var sizesMeasured = false
+
+    var totalSize: Int64 { placements.compactMap(\.size).reduce(0, +) }
+
+    func measureSizes() {
+        let placements = self.placements
+        sizesMeasured = false
+        Task.detached(priority: .utility) {
+            let sizes = Remover.sizes(of: placements)
+            await MainActor.run {
+                for i in self.placements.indices {
+                    self.placements[i].size = sizes[self.placements[i].id]
+                    self.placements[i].sizeMeasured = true
+                }
+                self.sizesMeasured = true
+            }
+        }
+    }
+
+    // MARK: Organizing selected plugins
+
+    struct OrganizePlan: Identifiable {
+        let id = UUID()
+        let items: [Placement]
+    }
+
+    @Published var organizePlan: OrganizePlan?
+
+    /// Plugins to organize: the selected ones (only those not yet in place), or every one not yet in place.
+    func planOrganize(_ ids: Set<Placement.ID>) {
+        let pool = ids.isEmpty ? placements : placements.filter { ids.contains($0.id) }
+        let items = pool.filter { p in !targets(p).allSatisfy(p.currentFolders.contains) }
+        guard !items.isEmpty else {
+            errorMessage = ids.isEmpty ? "Every plugin is already in its folders."
+                : "The selected plugins are already in their folders."
+            return
+        }
+        organizePlan = OrganizePlan(items: items)
     }
 
     // MARK: Removing
@@ -194,6 +265,10 @@ final class ViewModel: ObservableObject {
         let id = UUID()
         let mode: RemoveMode
         var files: [URL] = []
+        /// Pro Tools (AAX) versions, removed only if asked for.
+        var aaxFiles: [URL] = []
+        var bytes: Int64 = 0
+        var aaxBytes: Int64 = 0
         var blocked: [(name: String, reason: String)] = []
         var plugins: [String] = []
     }
@@ -211,19 +286,22 @@ final class ViewModel: ObservableObject {
                 if files.isEmpty { plan.blocked.append((p.entry.name, "Not in your Effects folder")) }
                 plan.files += files
             case .uninstall:
-                let u = Remover.pluginBundles(for: p, all: placements)
+                let u = Remover.pluginBundles(for: p, all: placements, includeAAX: true)
                 if let reason = u.blocked, u.bundles.isEmpty { plan.blocked.append((p.entry.name, reason)); continue }
-                plan.files += u.bundles
+                plan.files += u.bundles.filter { $0.pathExtension.lowercased() != "aaxplugin" }
+                plan.aaxFiles += u.bundles.filter { $0.pathExtension.lowercased() == "aaxplugin" }
                 // Also clear its presets so FL Studio doesn't list a plugin that's gone.
                 plan.files += Remover.presetFiles(for: p, effects: effects)
             }
             plan.plugins.append(p.entry.name)
         }
+        plan.bytes = Remover.diskSize(plan.files)
+        plan.aaxBytes = Remover.diskSize(plan.aaxFiles)
         removalPlan = plan
     }
 
-    func performRemoval(_ plan: RemovalPlan) {
-        var result = Remover.trash(plan.files)
+    func performRemoval(_ plan: RemovalPlan, includeAAX: Bool = false) {
+        var result = Remover.trash(plan.files + (includeAAX ? plan.aaxFiles : []))
         if !result.needsAdmin.isEmpty {
             // System plugin folders: let Finder move them, which asks for your password.
             let list = result.needsAdmin.map { "POSIX file \"\($0.path.replacingOccurrences(of: "\"", with: "\\\""))\"" }
@@ -242,9 +320,8 @@ final class ViewModel: ObservableObject {
         scan()
     }
 
-    func organize() {
+    func organize(_ placements: [Placement]) {
         guard let options else { return }
-        let placements = self.placements
         busy = true
         status = "Copying…"
         Task.detached {
@@ -288,6 +365,30 @@ final class ViewModel: ObservableObject {
             placements[i].categories = categories
             placements[i].manufacturerBasis = .override
             placements[i].categoryBasis = .override
+            applyEdit(placements[i])
+        }
+    }
+
+    /// Puts an edited plugin where it now belongs: copies it into its new folders, and moves copies in
+    /// category or manufacturer folders it no longer belongs to into the Trash. Other folders are untouched.
+    private func applyEdit(_ p: Placement) {
+        guard let o = options else { return }
+        let targets = targets(p)
+        let stale = p.currentFolders.filter { folder in
+            (folder.hasPrefix(o.categoryFolderName + "/") || folder.hasPrefix(o.manufacturerFolderName + "/"))
+                && !targets.contains(folder)
+        }
+        if !stale.isEmpty {
+            let files = Remover.presetFiles(for: p, effects: o.effectsURL, only: stale)
+            let result = Remover.trash(files)
+            if !result.failed.isEmpty || !result.needsAdmin.isEmpty {
+                errorMessage = "Couldn't remove \(p.entry.name) from \(stale.joined(separator: ", "))."
+            }
+        }
+        if targets.allSatisfy(p.currentFolders.contains) {
+            scan()
+        } else {
+            organize([p])
         }
     }
 }

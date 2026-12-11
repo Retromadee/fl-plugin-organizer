@@ -299,7 +299,7 @@ test("removal finds the right files and refuses shared bundles") {
                                               pluginPath: "%FLPath%/Plugins/Fruity/Effects/Fruity Limiter/x.dylib"),
                            manufacturer: "Image-Line", categories: ["Dynamics"], manufacturerBasis: .known, categoryBasis: .known)
     check(Remover.pluginBundles(for: native, all: [native]).blocked == "Built into FL Studio", "stock plugin refused")
-    check(!Remover.pluginRoots.contains { $0.path.contains("Avid") }, "Pro Tools AAX folder never searched")
+    check(!Remover.pluginRoots().contains { $0.path.contains("Avid") }, "Pro Tools AAX folder only searched when asked")
 }
 
 test("AU and VST3 versions count as the same plugin") {
@@ -324,6 +324,70 @@ test("AU and VST3 versions count as the same plugin") {
     check(withFormats[proQ.id]?.projects == 1, "AU song counts for Pro-Q 4")
     let zork = placements.first { $0.entry.name == "Zork 9000" }!
     check(withFormats[zork.id]?.projects == 0, "no false match")
+}
+
+test("Pro Tools, Logic and Ableton projects count too") {
+    let db = try makeDatabase()
+    let fm = FileManager.default
+    let projects = db.deletingLastPathComponent().appendingPathComponent("Projects")
+    try fm.createDirectory(at: projects.appendingPathComponent("Session File Backups"), withIntermediateDirectories: true)
+
+    // Pro Tools: scrambled session. The scheme is a symmetric XOR, so scrambling = unscrambling plain text.
+    var plain = [UInt8](repeating: 0, count: 0x14)
+    plain[0x12] = 0x05; plain[0x13] = 0x4E
+    plain += Array("\u{1}junk\u{0}<PluginName>Pro-Q 4</PluginName>\u{0}more\u{0}".utf8)
+    plain += [UInt8](repeating: 0x41, count: 5000)   // long enough to cross a key change
+    let scrambled = UsageScanner.unscrambleProTools(Data(plain))
+    check(scrambled != plain, "session is scrambled")
+    check(UsageScanner.unscrambleProTools(Data(scrambled)) == plain, "unscrambling restores the session")
+    try Data(scrambled).write(to: projects.appendingPathComponent("Mix.ptx"))
+    try Data(scrambled).write(to: projects.appendingPathComponent("Session File Backups/Mix.bak.051.ptx"))
+
+    // Logic: a package with one project per alternative.
+    let alt = projects.appendingPathComponent("Beat.logicx/Alternatives/000")
+    try fm.createDirectory(at: alt, withIntermediateDirectories: true)
+    try Data("\u{0}\u{3}Pro-Q 4\u{0}FabFilterPluginState\u{0}".utf8).write(to: alt.appendingPathComponent("ProjectData"))
+
+    // Ableton: gzipped XML.
+    let xml = Data(#"<Ableton><PluginDesc><Vst3PluginInfo><Name Value="Pro-Q 4" /></Vst3PluginInfo></PluginDesc></Ableton>"#.utf8)
+    var gz = Data([0x1F, 0x8B, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0x03])
+    gz.append(try (xml as NSData).compressed(using: .zlib) as Data)
+    gz.append(Data(repeating: 0, count: 8))
+    check(UsageScanner.gunzip(gz) == xml, "gzip decoded")
+    try gz.write(to: projects.appendingPathComponent("Live Set [2024-01-01 101010].als"))
+
+    check(UsageScanner.songName(URL(fileURLWithPath: "/x/Mix.bak.051.ptx")) == "mix", "Pro Tools backup name")
+    check(UsageScanner.songName(URL(fileURLWithPath: "/x/Live Set [2024-01-01 101010].als")) == "live set", "Ableton backup name")
+    let found = UsageScanner.projects(in: [projects])
+    check(found.count == 4, "4 project files, got \(found.count)")
+    check(Set(found.map(\.song)) == ["mix", "beat", "live set"], "3 songs")
+
+    let placements = try Organizer.scan(OrganizerOptions(databaseURL: db))
+    let usage = UsageScanner.scan(folders: [projects], placements: placements)
+    let proQ = usage[placements.first { $0.entry.name == "Pro-Q 4" }!.id]!
+    check(proQ.projects == 3, "Pro-Q 4 in 3 songs, got \(proQ.projects)")
+    check(proQ.songsByDAW == [.proTools: 1, .logic: 1, .ableton: 1], "one song per app, got \(proQ.songsByDAW)")
+    check(usage[placements.first { $0.entry.name == "Zork 9000" }!.id]?.projects == 0, "no false match")
+}
+
+test("project folders found by Spotlight are grouped") {
+    let roots = UsageScanner.projectRoots([
+        "/Users/a/Documents/Mixes/Song A/Song A.ptx",
+        "/Users/a/Documents/Mixes/Song B/Backups/Song B.bak.001.ptx",
+        "/Users/a/Music/Logic/Beat.logicx",
+        "/Users/a/Library/Caches/x.flp",
+        "/Volumes/SSD/Projects/2024/Hit.flp",
+    ], home: "/Users/a")
+    check(roots.map(\.path) == ["/Users/a/Documents/Mixes", "/Users/a/Music/Logic", "/Volumes/SSD/Projects"],
+          "grouped roots, got \(roots.map(\.path))")
+}
+
+test("plugin size") {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("size-\(UUID().uuidString).vst3")
+    try FileManager.default.createDirectory(at: dir.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+    try Data(repeating: 7, count: 50_000).write(to: dir.appendingPathComponent("Contents/bin"))
+    let size = Remover.diskSize(dir)
+    check(size >= 50_000, "bundle size counts its files, got \(size)")
 }
 
 print("\n\(checks - failures)/\(checks) checks passed")

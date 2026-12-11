@@ -17,7 +17,7 @@ let dateFormat: DateFormatter = {
 
 /// What the sidebar has selected.
 enum Scope: Hashable {
-    case all, mostUsed, rarelyUsed, neverUsed, needsCheck
+    case all, notOrganized, mostUsed, rarelyUsed, neverUsed, needsCheck, largest
     case folder(String)
 
     var title: String {
@@ -27,14 +27,26 @@ enum Scope: Hashable {
         case .rarelyUsed: return "Rarely used"
         case .neverUsed: return "Never used"
         case .needsCheck: return "Needs a check"
+        case .notOrganized: return "Not organized yet"
+        case .largest: return "Largest plugins"
         case .folder(let path): return (path as NSString).lastPathComponent
         }
     }
 }
 
 enum SortKey: String, CaseIterable {
-    case name = "Plugin", maker = "Manufacturer", category = "Category", usage = "Used in", lastUsed = "Last used", status = "Status"
+    case name = "Plugin", maker = "Manufacturer", category = "Category", usage = "Used in", lastUsed = "Last used",
+         size = "Size", status = "Status"
 }
+
+/// Plugins at least this big show under "Largest plugins".
+let largeSize: Int64 = 100_000_000
+
+let byteFormat: ByteCountFormatter = {
+    let f = ByteCountFormatter()
+    f.countStyle = .file
+    return f
+}()
 
 enum Layout { case list, grid }
 
@@ -61,6 +73,8 @@ struct ContentView: View {
         case .rarelyUsed: return (1...2).contains(p.projectCount ?? -1)
         case .neverUsed: return p.projectCount == 0
         case .needsCheck: return p.categoryBasis == .fallback || p.manufacturer == "Unknown"
+        case .notOrganized: return !model.targets(p).allSatisfy(p.currentFolders.contains)
+        case .largest: return (p.size ?? 0) >= largeSize
         case .folder(let path): return p.currentFolders.contains { $0 == path || $0.hasPrefix(path + "/") }
         }
     }
@@ -85,6 +99,7 @@ struct ContentView: View {
             case .category: order = a.categoryText.localizedStandardCompare(b.categoryText)
             case .usage: order = compare(a.projectCount ?? -1, b.projectCount ?? -1)
             case .lastUsed: order = compare(a.lastUsed ?? .distantPast, b.lastUsed ?? .distantPast)
+            case .size: order = compare(a.size ?? -1, b.size ?? -1)
             case .status: order = compare(inPlace(a) ? 1 : 0, inPlace(b) ? 1 : 0)
             }
             if order == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
@@ -129,14 +144,23 @@ struct ContentView: View {
         .foregroundStyle(Theme.ink)
         .preferredColorScheme(appearance == "light" ? .light : (appearance == "dark" ? .dark : nil))
         .onAppear { model.scan() }
-        .onChange(of: scope) { _ in selection.removeAll() }
+        .onChange(of: scope) { new in
+            selection.removeAll()
+            if new == .largest { sortKey = .size; ascending = false }
+        }
+        .sheet(item: $model.organizePlan) { plan in
+            OrganizeSheet(plan: plan, targets: model.targets) { chosen in
+                model.organize(chosen)
+                selection.removeAll()
+            }
+        }
         .sheet(item: $model.editing) { placement in
             EditSheet(placement: placement, categories: model.allCategories) { maker, cats in
                 model.save(placement, manufacturer: maker, categories: cats)
             }
         }
         .sheet(item: $model.removalPlan) { plan in
-            RemoveSheet(plan: plan) { model.performRemoval(plan); selection.removeAll() }
+            RemoveSheet(plan: plan) { includeAAX in model.performRemoval(plan, includeAAX: includeAAX); selection.removeAll() }
         }
         .sheet(isPresented: $showProjects) { ProjectFoldersSheet(model: model) }
         .sheet(isPresented: $showFolderNames) {
@@ -160,9 +184,14 @@ struct ContentView: View {
             titleRow
             Divider().overlay(Theme.hairline)
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    if !cardFolders.isEmpty { folderCards }
-                    if layout == .list { listView } else { gridView }
+                // The column header stays pinned at the top while the list scrolls.
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    if !cardFolders.isEmpty { folderCards.padding(.bottom, 22) }
+                    Section {
+                        if layout == .list { listRows } else { gridRows }
+                    } header: {
+                        pinnedHeader
+                    }
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 20)
@@ -306,9 +335,10 @@ struct ContentView: View {
         }
     }
 
-    // MARK: List
+    // MARK: List and grid
 
-    private var listView: some View {
+    /// Title, count and column headers: pinned while scrolling.
+    private var pinnedHeader: some View {
         let list = rows
         let allSelected = !list.isEmpty && list.allSatisfy { selection.contains($0.id) }
         let someSelected = list.contains { selection.contains($0.id) }
@@ -316,43 +346,63 @@ struct ContentView: View {
             HStack(spacing: 6) {
                 Text("Plugins").font(.system(size: 15, weight: .semibold))
                 Text("\(list.count)").font(.system(size: 15)).foregroundStyle(Theme.muted)
+                Spacer()
+                if layout == .grid {
+                    Menu {
+                        ForEach(SortKey.allCases, id: \.self) { key in
+                            Button(key.rawValue) { sortKey = key }
+                        }
+                        Divider()
+                        Button(ascending ? "Descending" : "Ascending") { ascending.toggle() }
+                    } label: {
+                        Text("Sort: \(sortKey.rawValue)").font(.system(size: 13))
+                    }
+                    .menuStyle(.borderlessButton).fixedSize()
+                }
             }
-            VStack(spacing: 0) {
+            if layout == .list {
                 HStack(spacing: 12) {
                     CheckBox(state: allSelected ? .on : (someSelected ? .mixed : .off)) {
                         if someSelected { list.forEach { selection.remove($0.id) } }
                         else { list.forEach { selection.insert($0.id) } }
                     }
-                    header(.name).frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
+                    header(.name).frame(minWidth: 160, maxWidth: .infinity, alignment: .leading)
                     header(.maker).frame(width: Columns.maker, alignment: .leading)
                     header(.category).frame(width: Columns.category, alignment: .leading)
                     header(.usage).frame(width: Columns.usage, alignment: .leading)
                     if wide { header(.lastUsed).frame(width: Columns.lastUsed, alignment: .leading) }
+                    header(.size).frame(width: Columns.size, alignment: .leading)
                     header(.status).frame(width: Columns.status, alignment: .leading)
                 }
                 .padding(.horizontal, 16)
                 .frame(height: 44)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Theme.rowHover))
-
-                if list.isEmpty {
-                    emptyState.padding(.vertical, 40)
-                }
-                LazyVStack(spacing: 0) {
-                    ForEach(list) { p in
-                        PluginRow(placement: p, wide: wide, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
-                                  selected: selection.contains(p.id),
-                                  toggle: { toggle(p.id) }, open: { model.editing = p })
-                            .contextMenu { menu(for: p.id) }
-                        Divider().overlay(Theme.hairline).padding(.leading, 45)
-                    }
-                }
             }
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 10)
+        .background(Theme.panel)
+    }
+
+    @ViewBuilder
+    private var listRows: some View {
+        let list = rows
+        if list.isEmpty { emptyState.padding(.vertical, 40) }
+        ForEach(list) { p in
+            PluginRow(placement: p, wide: wide, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
+                      selected: selection.contains(p.id),
+                      toggle: { toggle(p.id) }, open: { model.editing = p })
+                .contextMenu { menu(for: p.id) }
+            Divider().overlay(Theme.hairline).padding(.leading, 45)
         }
     }
 
     private func header(_ key: SortKey) -> some View {
         Button {
-            if sortKey == key { ascending.toggle() } else { sortKey = key; ascending = key != .usage && key != .lastUsed }
+            if sortKey == key { ascending.toggle() } else {
+                sortKey = key
+                ascending = ![.usage, .lastUsed, .size].contains(key)
+            }
         } label: {
             HStack(spacing: 4) {
                 Text(key.rawValue)
@@ -368,34 +418,16 @@ struct ContentView: View {
         .help("Sort by \(key.rawValue.lowercased())")
     }
 
-    // MARK: Grid
-
-    private var gridView: some View {
+    @ViewBuilder
+    private var gridRows: some View {
         let list = rows
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                Text("Plugins").font(.system(size: 15, weight: .semibold))
-                Text("\(list.count)").font(.system(size: 15)).foregroundStyle(Theme.muted)
-                Spacer()
-                Menu {
-                    ForEach(SortKey.allCases, id: \.self) { key in
-                        Button(key.rawValue) { sortKey = key }
-                    }
-                    Divider()
-                    Button(ascending ? "Descending" : "Ascending") { ascending.toggle() }
-                } label: {
-                    Text("Sort: \(sortKey.rawValue)").font(.system(size: 13))
-                }
-                .menuStyle(.borderlessButton).fixedSize()
-            }
-            if list.isEmpty { emptyState.padding(.vertical, 40) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 14)], spacing: 14) {
-                ForEach(list) { p in
-                    PluginCard(placement: p, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
-                               selected: selection.contains(p.id),
-                               toggle: { toggle(p.id) }, open: { model.editing = p })
-                        .contextMenu { menu(for: p.id) }
-                }
+        if list.isEmpty { emptyState.padding(.vertical, 40) }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 14)], spacing: 14) {
+            ForEach(list) { p in
+                PluginCard(placement: p, inPlace: model.targets(p).allSatisfy(p.currentFolders.contains),
+                           selected: selection.contains(p.id),
+                           toggle: { toggle(p.id) }, open: { model.editing = p })
+                    .contextMenu { menu(for: p.id) }
             }
         }
     }
@@ -426,7 +458,8 @@ struct ContentView: View {
     // MARK: Footer
 
     private var footer: some View {
-        let todo = model.missing.count
+        let todo = selection.isEmpty ? model.missing.count
+            : model.missing.filter { selection.contains($0.id) }.count
         return HStack(spacing: 10) {
             if selection.isEmpty {
                 if model.busy { ProgressView().controlSize(.small) }
@@ -445,10 +478,15 @@ struct ContentView: View {
                 Button("Uninstall…") { model.planRemoval(selection, mode: .uninstall) }
                     .buttonStyle(SoftButtonStyle())
             }
-            Button(todo == 0 ? "All organized" : "Organize \(todo)") { model.organize() }
-                .buttonStyle(SoftButtonStyle(prominent: todo > 0))
-                .disabled(todo == 0 || model.busy)
-                .help("Copies only the missing presets. Nothing already in your folders is changed.")
+            Button(todo == 0 ? (selection.isEmpty ? "All organized" : "Already organized")
+                   : (selection.isEmpty ? "Organize \(todo)…" : "Organize \(todo) selected…")) {
+                model.planOrganize(selection)
+            }
+            .buttonStyle(SoftButtonStyle(prominent: todo > 0))
+            .disabled(todo == 0 || model.busy)
+            .help(selection.isEmpty
+                  ? "Review and copy the plugins that aren't in their category and manufacturer folders yet"
+                  : "Review and copy only the selected plugins into their folders")
         }
         .font(.system(size: 12.5))
         .lineLimit(1)
@@ -491,6 +529,7 @@ struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     section("Library")
                     row("All plugins", "square.grid.2x2", .all)
+                    if count(.notOrganized) > 0 { row("Not organized yet", "tray", .notOrganized) }
                     if count(.needsCheck) > 0 { row("Needs a check", "exclamationmark.circle", .needsCheck) }
 
                     section("Usage")
@@ -501,6 +540,18 @@ struct Sidebar: View {
                     }
                     .disabled(!model.usageScanned)
                     .opacity(model.usageScanned ? 1 : 0.5)
+
+                    section("Storage")
+                    Group {
+                        row("Largest (100 MB+)", "externaldrive", .largest)
+                        if model.sizesMeasured {
+                            Text("Plugin files use \(byteFormat.string(fromByteCount: model.totalSize))")
+                                .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                                .padding(.horizontal, 12).padding(.top, 4)
+                        }
+                    }
+                    .disabled(!model.sizesMeasured)
+                    .opacity(model.sizesMeasured ? 1 : 0.5)
 
                     section("Your Effects folder")
                     if model.tree.isEmpty {
@@ -665,11 +716,19 @@ struct FolderCard: View {
 
 struct UsageText: View {
     let placement: Placement
+
+    /// "FL Studio: 140 songs, Pro Tools: 12 songs"
+    private var breakdown: String {
+        DAW.allCases.compactMap { daw in
+            placement.songsByDAW[daw].map { "\(daw.rawValue): \($0) \($0 == 1 ? "song" : "songs")" }
+        }.joined(separator: "\n")
+    }
+
     var body: some View {
         switch placement.projectCount {
         case nil: Text("…").foregroundStyle(Theme.faint)
-        case 0?: Text("Never").foregroundStyle(Theme.muted)
-        case let n?: Text(n == 1 ? "1 song" : "\(n) songs")
+        case 0?: Text("Never").foregroundStyle(Theme.muted).help("Not found in any of your projects")
+        case let n?: Text(n == 1 ? "1 song" : "\(n) songs").help(breakdown)
         }
     }
 }
@@ -691,6 +750,21 @@ enum Columns {
     static let usage: CGFloat = 80
     static let lastUsed: CGFloat = 120
     static let status: CGFloat = 84
+    static let size: CGFloat = 76
+}
+
+struct SizeText: View {
+    let placement: Placement
+    var body: some View {
+        if let size = placement.size {
+            Text(byteFormat.string(fromByteCount: size))
+                .foregroundStyle(size >= largeSize ? Theme.ink : Theme.muted)
+                .fontWeight(size >= largeSize ? .medium : .regular)
+        } else {
+            Text(placement.sizeMeasured ? "—" : "…").foregroundStyle(Theme.faint)
+                .help(placement.sizeMeasured ? "Shared with other plugins or built into FL Studio" : "Measuring…")
+        }
+    }
 }
 
 struct PluginRow: View {
@@ -709,7 +783,7 @@ struct PluginRow: View {
         HStack(spacing: 12) {
             CheckBox(state: selected ? .on : .off, action: toggle)
             Text(placement.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
+                .frame(minWidth: 160, maxWidth: .infinity, alignment: .leading)
                 .help(placement.name)
             HStack(spacing: 8) {
                 MakerBadge(name: placement.manufacturer)
@@ -728,6 +802,7 @@ struct PluginRow: View {
                 Text(placement.lastUsed.map(dateFormat.string(from:)) ?? "—")
                     .foregroundStyle(Theme.muted).frame(width: Columns.lastUsed, alignment: .leading)
             }
+            SizeText(placement: placement).frame(width: Columns.size, alignment: .leading)
             StatusTag(inPlace: inPlace).frame(width: Columns.status, alignment: .leading)
         }
         .font(.system(size: 13.5))
@@ -768,6 +843,8 @@ struct PluginCard: View {
                 .background(Capsule().fill(Theme.chip))
             HStack {
                 UsageText(placement: placement)
+                Text("·").foregroundStyle(Theme.faint)
+                SizeText(placement: placement)
                 Spacer()
                 StatusTag(inPlace: inPlace)
             }

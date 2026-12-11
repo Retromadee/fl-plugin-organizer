@@ -42,24 +42,37 @@ Requires macOS 13 Ventura or newer, on Apple silicon or Intel.
    - **All installed effects:** every effect FL Studio has scanned.
 4. Check the list. Click a column header to sort by plugin, manufacturer or category.
    - **In place** means the plugin is already in its folders. Your existing folders always win, so a layout you've already set up is kept as it is.
-   - Rows in **orange** couldn't be matched. **Double-click a row** to set its manufacturer and categories, or to add a category of your own. The app remembers your edits.
-5. Click **Organize**. It adds only the missing copies. Then restart FL Studio (or refresh the plugin browser).
+   - Rows in **orange** couldn't be matched (see **Needs a check** in the sidebar). **Double-click a row** to set its manufacturer and categories, or to add a category of your own. Saving puts the plugin in those folders straight away, and the app remembers your edits.
+5. Click **Organize**, or select some plugins first to organize only those. You see exactly which plugins go into which folders, and can untick any. It adds only the missing copies. Then restart FL Studio (or refresh the plugin browser).
 
 ### Find the plugins you actually use
 
-Click **Projects** and add the folders where you keep your FL Studio projects (`.flp`). The app reads them, without changing them, and adds two columns:
+Click **Project folders** and add the folders where you keep your projects, or click **Find Automatically**. Projects from these apps are read, never changed:
 
-- **Used in:** how many of your songs use the plugin. Autosaves count toward their song, not as extra songs.
+| App | Project files |
+|---|---|
+| FL Studio | `.flp` |
+| Pro Tools | `.ptx` |
+| Logic Pro | `.logicx` |
+| Ableton Live | `.als` |
+
+A plugin counts as used whichever format the song loaded: VST3, AU, VST, CLAP or Pro Tools' AAX. The app adds two columns:
+
+- **Used in:** how many of your songs use the plugin, across all your apps. Hover over it to see the count per app. Autosaves and backups count toward their song, not as extra songs.
 - **Last used:** the date of the newest project that uses it.
 
 Click either column to sort, or use **Most used**, **Rarely used** and **Never used** in the sidebar.
+
+### See what takes space
+
+The **Size** column shows the disk space of each plugin's own files, every format together (VST3, AU, VST, CLAP and AAX). Sort by it, or click **Largest** in the sidebar for plugins of 100 MB or more. Sample libraries that a plugin keeps elsewhere aren't included. Plugins that share one file with others (like Waves) show "—".
 
 ### Remove plugins you don't use
 
 Select one or more plugins (⌘-click or ⇧-click), then right-click or use **Remove…**:
 
 - **Remove from FL Studio's lists:** takes the plugin's presets out of your Effects folders. The plugin stays installed.
-- **Uninstall plugin:** removes the plugin's VST3, VST, AU and CLAP files. Pro Tools' AAX plugins are never touched.
+- **Uninstall plugin:** removes the plugin's VST3, VST, AU and CLAP files and shows how much space that frees. Its Pro Tools (AAX) version is only removed if you tick the option for it.
   - It won't uninstall plugins that share one file with others (like Waves' WaveShell) or plugins built into FL Studio. Use the maker's own uninstaller for those.
   - Plugins in the system folder ask for your password.
 
@@ -104,6 +117,7 @@ fl-organize --apply --move-to-default
 fl-organize --undo
 fl-organize --list                  # print every plugin and its folders
 fl-organize --usage --projects ~/Music/Projects   # how many songs use each plugin
+fl-organize --sizes                               # plugins by disk space
 fl-organize --category-folder "FX Types" --manufacturer-folder "Brands" --apply
 fl-organize --help
 ```

@@ -68,7 +68,9 @@ struct EditSheet: View {
                 Button("Add", action: addCategory)
                     .disabled(newCategory.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            Text("Your edits are remembered for next time.").font(.caption).foregroundStyle(.secondary)
+            Text("Saving puts the plugin in these folders right away. A copy in a category or manufacturer folder it no longer belongs to goes to the Trash. Your edits are remembered for next time.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -105,7 +107,7 @@ struct ProjectFoldersSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Project folders").font(.title3.bold())
-            Text("Usage is worked out by reading your FL Studio projects (.flp). Add every folder where you keep projects. Autosaves count toward their song. Nothing is changed.")
+            Text("Usage is worked out by reading your projects from FL Studio (.flp), Pro Tools (.ptx), Logic Pro (.logicx) and Ableton Live (.als). Add every folder where you keep projects. Autosaves and backups count toward their song. Projects are only read, never changed.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             List {
@@ -124,6 +126,14 @@ struct ProjectFoldersSheet: View {
             .frame(minHeight: 140)
             HStack {
                 Button("Add Folder…") { model.addProjectFolder() }
+                Button(model.findingProjects ? "Searching…" : "Find Automatically") { model.findProjectFolders() }
+                    .disabled(model.findingProjects)
+                    .help("Uses Spotlight to find folders with projects from any of these apps")
+                if !model.songsPerDAW.isEmpty {
+                    Text(DAW.allCases.compactMap { d in model.songsPerDAW[d].map { "\(d.rawValue) \($0)" } }
+                        .joined(separator: " • "))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
                 Spacer()
                 Button("Done") { model.scanUsage(); dismiss() }.keyboardShortcut(.defaultAction)
             }
@@ -135,8 +145,12 @@ struct ProjectFoldersSheet: View {
 
 struct RemoveSheet: View {
     let plan: ViewModel.RemovalPlan
-    let onConfirm: () -> Void
+    let onConfirm: (Bool) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var includeAAX = false
+
+    private var shownFiles: [URL] { plan.files + (includeAAX ? plan.aaxFiles : []) }
+    private var bytes: Int64 { plan.bytes + (includeAAX ? plan.aaxBytes : 0) }
 
     private var title: String {
         plan.mode == .presets ? "Remove from FL Studio's lists" : "Uninstall plugins"
@@ -144,7 +158,7 @@ struct RemoveSheet: View {
     private var explanation: String {
         plan.mode == .presets
             ? "These preset files will be moved to the Trash, so the plugins disappear from your Effects folders. The plugins stay installed and can still be found in FL Studio's plugin database."
-            : "These plugin files will be moved to the Trash. The plugins will no longer load in FL Studio or other apps that use VST/AU/CLAP. Pro Tools (AAX) plugins aren't touched. Projects that use them will show them as missing."
+            : "These plugin files will be moved to the Trash. The plugins will no longer load in FL Studio or other apps that use VST, AU or CLAP. Projects that use them will show them as missing."
     }
 
     var body: some View {
@@ -153,9 +167,14 @@ struct RemoveSheet: View {
                 .font(.title3.bold())
             Text(explanation).font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if !plan.files.isEmpty {
-                Text("\(plan.files.count) files from \(plan.plugins.count) plugins:").font(.headline)
-                List(plan.files, id: \.self) { url in
+            if !plan.aaxFiles.isEmpty {
+                Toggle("Also remove the Pro Tools (AAX) versions (\(plan.aaxFiles.count), \(byteFormat.string(fromByteCount: plan.aaxBytes)))",
+                       isOn: $includeAAX)
+            }
+            if !shownFiles.isEmpty {
+                Text("\(shownFiles.count) files from \(plan.plugins.count) plugins, freeing \(byteFormat.string(fromByteCount: bytes)):")
+                    .font(.headline)
+                List(shownFiles, id: \.self) { url in
                     Text((url.path as NSString).abbreviatingWithTildeInPath)
                         .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
                 }
@@ -172,11 +191,66 @@ struct RemoveSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Move to Trash", role: .destructive) { onConfirm(); dismiss() }
-                    .disabled(plan.files.isEmpty)
+                Button("Move to Trash", role: .destructive) { onConfirm(includeAAX); dismiss() }
+                    .disabled(shownFiles.isEmpty)
             }
         }
         .padding(20)
         .frame(width: 560)
+    }
+}
+
+/// Review before organizing: exactly which plugins get copied, and into which folders.
+struct OrganizeSheet: View {
+    let plan: ViewModel.OrganizePlan
+    let targets: (Placement) -> [String]
+    let onConfirm: ([Placement]) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var chosen: Set<Placement.ID> = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Organize \(plan.items.count) \(plan.items.count == 1 ? "plugin" : "plugins")").font(.title3.bold())
+            Text("Each plugin's preset is copied into its category and manufacturer folders. Folders it's already in are left as they are, and nothing is moved or deleted. Untick any you don't want.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            List(plan.items) { p in
+                HStack(alignment: .top, spacing: 10) {
+                    Toggle("", isOn: Binding(
+                        get: { chosen.contains(p.id) },
+                        set: { if $0 { chosen.insert(p.id) } else { chosen.remove(p.id) } }
+                    ))
+                    .labelsHidden()
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(p.entry.name).fontWeight(.medium)
+                        ForEach(targets(p), id: \.self) { folder in
+                            let done = p.currentFolders.contains(folder)
+                            Label(folder, systemImage: done ? "checkmark.circle" : "plus.circle")
+                                .font(.caption)
+                                .foregroundStyle(done ? Color.secondary : Theme.accent)
+                                .help(done ? "Already there" : "Will be added")
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .frame(minHeight: 220, maxHeight: 380)
+            HStack {
+                Button(chosen.count == plan.items.count ? "Untick All" : "Tick All") {
+                    chosen = chosen.count == plan.items.count ? [] : Set(plan.items.map(\.id))
+                }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Organize \(chosen.count)") {
+                    onConfirm(plan.items.filter { chosen.contains($0.id) })
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(chosen.isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 560)
+        .onAppear { chosen = Set(plan.items.map(\.id)) }
     }
 }
