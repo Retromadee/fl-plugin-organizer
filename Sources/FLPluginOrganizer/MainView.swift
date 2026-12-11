@@ -527,38 +527,19 @@ struct Sidebar: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    section("Library")
-                    row("All plugins", "square.grid.2x2", .all)
-                    if count(.notOrganized) > 0 { row("Not organized yet", "tray", .notOrganized) }
-                    if count(.needsCheck) > 0 { row("Needs a check", "exclamationmark.circle", .needsCheck) }
-
-                    section("Usage")
-                    Group {
-                        row("Most used", "flame", .mostUsed)
-                        row("Rarely used", "tortoise", .rarelyUsed)
-                        row("Never used", "moon.zzz", .neverUsed)
-                    }
-                    .disabled(!model.usageScanned)
-                    .opacity(model.usageScanned ? 1 : 0.5)
-
-                    section("Storage")
-                    Group {
-                        row("Largest (100 MB+)", "externaldrive", .largest)
-                        if model.sizesMeasured {
-                            Text("Plugin files use \(byteFormat.string(fromByteCount: model.totalSize))")
-                                .font(.system(size: 12)).foregroundStyle(Theme.muted)
-                                .padding(.horizontal, 12).padding(.top, 4)
+                    ForEach(order, id: \.self) { part in
+                        SidebarSectionView(
+                            title: part.title,
+                            collapsed: collapsed.contains(part),
+                            isFirst: order.first == part, isLast: order.last == part,
+                            onToggle: { toggleCollapsed(part) },
+                            onMove: { move(part, by: $0) },
+                            onDrop: { dropped in moveSection(named: dropped, before: part) },
+                            onReset: { orderRaw = ""; collapsedRaw = "" }
+                        ) {
+                            content(for: part)
                         }
                     }
-                    .disabled(!model.sizesMeasured)
-                    .opacity(model.sizesMeasured ? 1 : 0.5)
-
-                    section("Your Effects folder")
-                    if model.tree.isEmpty {
-                        Text("No folders yet").font(.system(size: 13)).foregroundStyle(Theme.muted)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                    }
-                    ForEach(model.tree) { node in tree(node, depth: 0) }
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
@@ -573,12 +554,86 @@ struct Sidebar: View {
         .background(.ultraThinMaterial)
     }
 
-    private func section(_ title: String) -> some View {
-        Text(title)
-            .font(.system(size: 13))
-            .foregroundStyle(Theme.muted)
-            .padding(.horizontal, 12)
-            .padding(.top, 18).padding(.bottom, 6)
+    // MARK: Sections you can rearrange
+
+    @AppStorage("sidebarOrder") private var orderRaw = ""
+    @AppStorage("sidebarCollapsed") private var collapsedRaw = ""
+
+    /// Saved order, with any section missing from it added at the end.
+    private var order: [SidebarPart] {
+        let saved = orderRaw.split(separator: ",").compactMap { SidebarPart(rawValue: String($0)) }
+        return saved + SidebarPart.allCases.filter { !saved.contains($0) }
+    }
+
+    private var collapsed: Set<SidebarPart> {
+        Set(collapsedRaw.split(separator: ",").compactMap { SidebarPart(rawValue: String($0)) })
+    }
+
+    private func save(_ parts: [SidebarPart]) {
+        withAnimation(.easeOut(duration: 0.2)) { orderRaw = parts.map(\.rawValue).joined(separator: ",") }
+    }
+
+    private func move(_ part: SidebarPart, by offset: Int) {
+        var parts = order
+        guard let i = parts.firstIndex(of: part), parts.indices.contains(i + offset) else { return }
+        parts.swapAt(i, i + offset)
+        save(parts)
+    }
+
+    /// Drag and drop: puts the dragged section just before the one it was dropped on.
+    private func moveSection(named raw: String, before target: SidebarPart) -> Bool {
+        guard let dragged = SidebarPart(rawValue: raw), dragged != target else { return false }
+        var parts = order
+        parts.removeAll { $0 == dragged }
+        let i = parts.firstIndex(of: target) ?? parts.endIndex
+        // Dropping on the section right below moves it down past that section.
+        let wasJustAbove = order.firstIndex(of: dragged).map { $0 + 1 == order.firstIndex(of: target) } ?? false
+        parts.insert(dragged, at: wasJustAbove ? min(i + 1, parts.endIndex) : i)
+        save(parts)
+        return true
+    }
+
+    private func toggleCollapsed(_ part: SidebarPart) {
+        var set = collapsed
+        if set.contains(part) { set.remove(part) } else { set.insert(part) }
+        withAnimation(.easeOut(duration: 0.15)) {
+            collapsedRaw = SidebarPart.allCases.filter(set.contains).map(\.rawValue).joined(separator: ",")
+        }
+    }
+
+    @ViewBuilder
+    private func content(for part: SidebarPart) -> some View {
+        switch part {
+        case .library:
+            row("All plugins", "square.grid.2x2", .all)
+            if count(.notOrganized) > 0 { row("Not organized yet", "tray", .notOrganized) }
+            if count(.needsCheck) > 0 { row("Needs a check", "exclamationmark.circle", .needsCheck) }
+        case .usage:
+            Group {
+                row("Most used", "flame", .mostUsed)
+                row("Rarely used", "tortoise", .rarelyUsed)
+                row("Never used", "moon.zzz", .neverUsed)
+            }
+            .disabled(!model.usageScanned)
+            .opacity(model.usageScanned ? 1 : 0.5)
+        case .storage:
+            Group {
+                row("Largest (100 MB+)", "externaldrive", .largest)
+                if model.sizesMeasured {
+                    Text("Plugin files use \(byteFormat.string(fromByteCount: model.totalSize))")
+                        .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        .padding(.horizontal, 12).padding(.top, 4)
+                }
+            }
+            .disabled(!model.sizesMeasured)
+            .opacity(model.sizesMeasured ? 1 : 0.5)
+        case .folders:
+            if model.tree.isEmpty {
+                Text("No folders yet").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+            }
+            ForEach(model.tree) { node in tree(node, depth: 0) }
+        }
     }
 
     private func row(_ title: String, _ icon: String, _ value: Scope) -> some View {
@@ -613,6 +668,87 @@ struct Sidebar: View {
             }
         })
     }
+}
+
+/// A sidebar section that can be dragged to a new place and collapsed.
+enum SidebarPart: String, CaseIterable {
+    case library, usage, storage, folders
+
+    var title: String {
+        switch self {
+        case .library: return "Library"
+        case .usage: return "Usage"
+        case .storage: return "Storage"
+        case .folders: return "Your Effects folder"
+        }
+    }
+}
+
+struct SidebarSectionView<Content: View>: View {
+    let title: String
+    let collapsed: Bool
+    let isFirst: Bool
+    let isLast: Bool
+    let onToggle: () -> Void
+    let onMove: (Int) -> Void
+    let onDrop: (String) -> Bool
+    let onReset: () -> Void
+    @ViewBuilder let content: () -> Content
+    @State private var hovering = false
+    @State private var targeted = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // Shows where a dragged section will land.
+            RoundedRectangle(cornerRadius: 1)
+                .fill(Theme.accent)
+                .frame(height: 2)
+                .opacity(targeted ? 1 : 0)
+                .padding(.horizontal, 12)
+            HStack(spacing: 6) {
+                Text(title)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .rotationEffect(.degrees(collapsed ? -90 : 0))
+                    .opacity(hovering || collapsed ? 1 : 0)
+                Spacer()
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 11))
+                    .opacity(hovering ? 1 : 0)
+                    .help("Drag to rearrange")
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.muted)
+            .padding(.horizontal, 12)
+            .padding(.top, 14).padding(.bottom, 6)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onToggle)
+            .onHover { hovering = $0 }
+            .draggable(id) {
+                Text(title).font(.system(size: 13, weight: .medium))
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pill))
+            }
+            .contextMenu {
+                Button("Move Up") { onMove(-1) }.disabled(isFirst)
+                Button("Move Down") { onMove(1) }.disabled(isLast)
+                Divider()
+                Button(collapsed ? "Expand" : "Collapse", action: onToggle)
+                Button("Reset Sidebar Order", action: onReset)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(title) section")
+            .accessibilityHint("Click to \(collapsed ? "expand" : "collapse"). Drag, or use the context menu, to move it.")
+            .accessibilityAddTraits(.isHeader)
+
+            if !collapsed { content() }
+        }
+        .dropDestination(for: String.self) { items, _ in
+            items.first.map(onDrop) ?? false
+        } isTargeted: { targeted = $0 }
+    }
+
+    private var id: String { SidebarPart.allCases.first { $0.title == title }?.rawValue ?? title }
 }
 
 struct SidebarRow: View {
