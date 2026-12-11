@@ -21,6 +21,7 @@ enum Scope: Hashable {
     case all, notOrganized, mostUsed, rarelyUsed, neverUsed, needsCheck, largest
     case folder(String)
     case format(PluginFormat)
+    case daw(DAW)
     case category(String)
 
     var title: String {
@@ -34,6 +35,7 @@ enum Scope: Hashable {
         case .largest: return "Largest plugins"
         case .folder(let path): return (path as NSString).lastPathComponent
         case .format(let f): return f == .builtIn ? "Built into FL Studio" : "\(f.rawValue) plugins"
+        case .daw(let d): return "Used in \(d.rawValue)"
         case .category(let c): return c
         }
     }
@@ -86,6 +88,7 @@ struct ContentView: View {
         case .largest: return (p.size ?? 0) >= largeSize
         case .folder(let path): return p.currentFolders.contains { $0 == path || $0.hasPrefix(path + "/") }
         case .format(let f): return p.formats.contains(f)
+        case .daw(let d): return (p.songsByDAW[d] ?? 0) > 0
         case .category(let c): return p.categories.contains(c)
         }
     }
@@ -506,8 +509,7 @@ struct ContentView: View {
         return Set(list[min(i, j)...max(i, j)].map(\.id))
     }
 
-    /// Keys, as in Finder: ↑↓ (←→ in grid) move, ⇧ extends, ⌘A selects all, Esc clears,
-    /// Return edits, Space shows the songs, ⌘⌫ removes from FL Studio's lists.
+    /// Keys, as in Finder: ↑↓ (←→ in grid) move, ⇧ extends, ⌘A selects all, Esc clears.
     private func handleKey(_ event: NSEvent) -> Bool {
         let list = rows
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -533,17 +535,6 @@ struct ContentView: View {
             return true
         case 53:   // Esc
             selection.removeAll()
-            return true
-        case 36, 76:   // Return
-            if let id = cursor ?? selection.first, let p = list.first(where: { $0.id == id }) { model.editing = p }
-            return true
-        case 49:   // Space
-            if let id = cursor ?? selection.first, let p = list.first(where: { $0.id == id }), (p.projectCount ?? 0) > 0 {
-                songsFor = p
-            }
-            return true
-        case 51 where flags.contains(.command):   // ⌘⌫
-            if !selection.isEmpty { model.planRemoval(selection, mode: .presets) }
             return true
         default:
             return false
@@ -722,6 +713,19 @@ struct Sidebar: View {
             }
             .disabled(!model.sizesMeasured)
             .opacity(model.sizesMeasured ? 1 : 0.5)
+        case .daws:
+            if !model.usageScanned {
+                Text("Reading projects…").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+            }
+            ForEach(DAW.allCases, id: \.self) { d in
+                if model.usageScanned, let songs = model.songsPerDAW[d], songs > 0 {
+                    SidebarRow(title: d.rawValue, icon: d.icon, count: count(.daw(d)), selected: scope == .daw(d)) {
+                        scope = .daw(d)
+                    }
+                    .help("\(count(.daw(d))) plugins used across \(songs) \(d.rawValue) songs")
+                }
+            }
         case .formats:
             if !model.sizesMeasured {
                 Text("Checking…").font(.system(size: 13)).foregroundStyle(Theme.muted)
@@ -781,13 +785,14 @@ struct Sidebar: View {
 
 /// A sidebar section that can be dragged to a new place and collapsed.
 enum SidebarPart: String, CaseIterable {
-    case library, usage, storage, formats, categories, folders
+    case library, usage, daws, storage, formats, categories, folders
 
     var title: String {
         switch self {
         case .library: return "Library"
         case .usage: return "Usage"
         case .storage: return "Storage"
+        case .daws: return "DAWs"
         case .formats: return "Formats"
         case .categories: return "Categories"
         case .folders: return "Your Effects folder"
@@ -1073,10 +1078,8 @@ struct PluginRow: View {
         )
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onTapGesture {
-            // Read the click count so a single click acts at once instead of waiting for a possible double-click.
-            if NSApp.currentEvent?.clickCount ?? 1 >= 2 { open() } else { click() }
-        }
+        // Clicking only selects; editing is in the right-click menu.
+        .onTapGesture(perform: click)
     }
 }
 
@@ -1125,10 +1128,8 @@ struct PluginCard: View {
         )
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onTapGesture {
-            // Read the click count so a single click acts at once instead of waiting for a possible double-click.
-            if NSApp.currentEvent?.clickCount ?? 1 >= 2 { open() } else { click() }
-        }
+        // Clicking only selects; editing is in the right-click menu.
+        .onTapGesture(perform: click)
     }
 }
 
@@ -1326,5 +1327,16 @@ struct KeyCatcher: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSView, context: Context) {
         context.coordinator.handler = handler
+    }
+}
+
+extension DAW {
+    var icon: String {
+        switch self {
+        case .flStudio: return "square.grid.3x3.square"
+        case .proTools: return "slider.vertical.3"
+        case .logic: return "waveform.circle"
+        case .ableton: return "rectangle.split.3x1"
+        }
     }
 }

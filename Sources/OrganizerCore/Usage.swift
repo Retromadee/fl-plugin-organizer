@@ -51,6 +51,8 @@ public struct ProjectFile: Hashable, Sendable {
     public let url: URL
     public let song: String
     public let daw: DAW
+    /// False for an iCloud file whose contents are only online. It isn't read, so nothing downloads.
+    public var isDownloaded = true
     /// What a person opens: the file itself, or the .logicx package for Logic.
     public var project: URL {
         daw == .logic ? url.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent() : url
@@ -228,7 +230,9 @@ public enum UsageScanner {
         var out: [ProjectFile] = []
         var seen = Set<String>()
         func add(_ url: URL, song: String, daw: DAW) {
-            if seen.insert(url.standardizedFileURL.path).inserted { out.append(ProjectFile(url: url, song: song, daw: daw)) }
+            guard seen.insert(url.standardizedFileURL.path).inserted else { return }
+            let status = (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus
+            out.append(ProjectFile(url: url, song: song, daw: daw, isDownloaded: status == nil || status == .current))
         }
         for folder in folders {
             guard let walker = fm.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey],
@@ -261,6 +265,18 @@ public enum UsageScanner {
         projects(in: folders).filter { $0.daw == .flStudio }.map(\.url)
     }
 
+    /// iCloud projects whose contents aren't on this Mac, so they can't be read yet.
+    public static func cloudOnlyProjects(in folders: [URL]) -> [URL] {
+        projects(in: folders).filter { !$0.isDownloaded }.map(\.url)
+    }
+
+    /// iCloud Drive, if this Mac uses it.
+    public static var iCloudDrive: URL? {
+        let url = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
     /// The song a file belongs to: "saydam (autosaved on 14-11-26 at 20h01)_2.flp" -> "saydam",
     /// "mix.bak.051.ptx" -> "mix", "Lost [2023-05-01 101010].als" -> "lost".
     public static func songName(_ url: URL) -> String {
@@ -279,12 +295,12 @@ public enum UsageScanner {
 
     /// Number of distinct songs among the files.
     public static func songCount(in folders: [URL]) -> Int {
-        Set(projects(in: folders).map(\.song)).count
+        Set(projects(in: folders).filter(\.isDownloaded).map(\.song)).count
     }
 
     /// Distinct songs per music app.
     public static func songCounts(in folders: [URL]) -> [DAW: Int] {
-        Dictionary(grouping: projects(in: folders), by: \.daw).mapValues { Set($0.map(\.song)).count }
+        Dictionary(grouping: projects(in: folders).filter(\.isDownloaded), by: \.daw).mapValues { Set($0.map(\.song)).count }
     }
 
     /// Folders that hold projects, found with Spotlight: one per top-level project folder.
@@ -308,6 +324,9 @@ public enum UsageScanner {
         let skip = ["/Library/", "/.Trash/", "/Applications/", "/System/", "/private/"]
         func isPack(_ path: String) -> Bool { (path as NSString).pathComponents.contains(where: isPackFolder) }
         var roots = Set<String>()
+        // iCloud Drive sits inside ~/Library: one entry for all of it.
+        let iCloud = home + "/Library/Mobile Documents/com~apple~CloudDocs"
+        for path in paths where path.hasPrefix(iCloud + "/") && !isPack(path) { roots.insert(iCloud) }
         for path in paths where !skip.contains(where: path.contains) && !isPack(path) {
             let parent = (path as NSString).deletingLastPathComponent
             var parts = (parent as NSString).pathComponents
@@ -336,7 +355,7 @@ public enum UsageScanner {
     public static func scan(folders: [URL], placements: [Placement], installedEffects: URL? = nil,
                             progress: ((Int, Int) -> Void)? = nil) -> [String: PluginUsage] {
         let formats = installedEffects.map(ScanIndex.identifiers(installedEffects:)) ?? [:]
-        let files = projects(in: folders)
+        let files = projects(in: folders).filter(\.isDownloaded)
         var usage: [String: PluginUsage] = Dictionary(uniqueKeysWithValues: placements.map { ($0.id, PluginUsage()) })
         var songs: [String: Set<String>] = [:]   // placement id -> songs using it
         var dawSongs: [String: [DAW: Set<String>]] = [:]

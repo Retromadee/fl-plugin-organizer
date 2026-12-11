@@ -161,6 +161,7 @@ final class ViewModel: ObservableObject {
             }
             let songs = UsageScanner.songCount(in: folders)
             let perDAW = UsageScanner.songCounts(in: folders)
+            let cloudOnly = UsageScanner.cloudOnlyProjects(in: folders)
             if Task.isCancelled { return }
             await MainActor.run {
                 for i in self.placements.indices {
@@ -172,7 +173,9 @@ final class ViewModel: ObservableObject {
                 }
                 self.usageScanned = true
                 self.songsPerDAW = perDAW
+                self.cloudOnly = cloudOnly
                 self.usageStatus = "Usage from \(songs) songs"
+                    + (cloudOnly.isEmpty ? "" : ", \(cloudOnly.count) projects only in iCloud")
             }
         }
     }
@@ -190,6 +193,31 @@ final class ViewModel: ObservableObject {
     }
 
     @Published var songsPerDAW: [DAW: Int] = [:]
+    /// iCloud projects not downloaded to this Mac, so not counted yet.
+    @Published var cloudOnly: [URL] = []
+    @Published var downloading = false
+
+    /// Asks iCloud to download the projects, then reads them again once they've arrived.
+    func downloadFromICloud() {
+        let files = cloudOnly
+        guard !files.isEmpty else { return }
+        downloading = true
+        for url in files { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
+        Task {
+            // Check every few seconds for up to five minutes.
+            for _ in 0..<100 {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                let waiting = files.filter {
+                    (try? $0.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?
+                        .ubiquitousItemDownloadingStatus != .current
+                }
+                self.usageStatus = "Downloading from iCloud: \(files.count - waiting.count) of \(files.count)…"
+                if waiting.isEmpty { break }
+            }
+            self.downloading = false
+            self.scanUsage()
+        }
+    }
     @Published var findingProjects = false
 
     /// The first time the app runs, adds project folders of every music app it can find,

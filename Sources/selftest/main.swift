@@ -385,8 +385,10 @@ test("project folders found by Spotlight are grouped") {
         "/Users/a/Music/Prod-Packs/Afro House/Demo.als",
         "/Users/a/Music/Sample Packs/X/Demo.flp",
         "/Users/a/Music/Loose Song.flp",
+        "/Users/a/Library/Mobile Documents/com~apple~CloudDocs/My Mix/My Mix.ptx",
     ], home: "/Users/a")
-    check(roots.map(\.path) == ["/Users/a/Documents/Mixes", "/Users/a/Music/Logic", "/Volumes/SSD/Projects"],
+    check(roots.map(\.path) == ["/Users/a/Documents/Mixes", "/Users/a/Library/Mobile Documents/com~apple~CloudDocs",
+                                 "/Users/a/Music/Logic", "/Volumes/SSD/Projects"],
           "grouped roots, sample-pack demos skipped, got \(roots.map(\.path))")
 }
 

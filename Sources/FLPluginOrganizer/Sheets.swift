@@ -107,7 +107,7 @@ struct ProjectFoldersSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Project folders").font(.title3.bold())
-            Text("Usage is worked out by reading your projects from FL Studio (.flp), Pro Tools (.ptx), Logic Pro (.logicx) and Ableton Live (.als). Add every folder where you keep projects. Autosaves and backups count toward their song. Projects are only read, never changed.")
+            Text("Usage is worked out by reading your projects from FL Studio (.flp), Pro Tools (.ptx), Logic Pro (.logicx) and Ableton Live (.als). Add every folder where you keep projects, iCloud Drive included. Autosaves and backups count toward their song. Projects are only read, never changed.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             List {
@@ -124,6 +124,18 @@ struct ProjectFoldersSheet: View {
                 }
             }
             .frame(minHeight: 140)
+            if !model.cloudOnly.isEmpty {
+                HStack(spacing: 10) {
+                    Image(systemName: "icloud.and.arrow.down").foregroundStyle(Theme.accent)
+                    Text("\(model.cloudOnly.count) projects are only in iCloud, so they aren't counted yet. Downloading them uses space on this Mac.")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(model.downloading ? "Downloading…" : "Download from iCloud") { model.downloadFromICloud() }
+                        .disabled(model.downloading)
+                }
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent.opacity(0.08)))
+            }
             HStack {
                 Button("Add Folder…") { model.addProjectFolder() }
                 Button(model.findingProjects ? "Searching…" : "Find Automatically") { model.findProjectFolders() }

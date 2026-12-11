@@ -80,18 +80,15 @@ You always see the exact list of files first. Everything goes to the **Trash**, 
 
 ### Find your way around
 
-The sidebar has **Formats** (VST3, AU, VST, CLAP, AAX, and plugins built into FL Studio) and **Categories**, as well as your Effects folder. Drag a section's title to put the sections in any order, and click a title to collapse it.
+The sidebar has **DAWs** (plugins used in FL Studio, Pro Tools, Logic or Ableton songs), **Formats** (VST3, AU, VST, CLAP, AAX, and plugins built into FL Studio) and **Categories**, as well as your Effects folder. Drag a section's title to put the sections in any order, and click a title to collapse it.
 
-The list works like Finder:
+Clicking a plugin only selects it; to change its manufacturer or categories, right-click it and choose **Edit…**. Selecting works like Finder:
 
 | Do this | To |
 |---|---|
 | Click / ⌘-click / ⇧-click | Select one / add to the selection / select a range |
 | ↑ ↓ (and ← → in Grid), with ⇧ to extend | Move through the list |
 | ⌘A, Esc | Select all, clear the selection |
-| Return or double-click | Edit the plugin |
-| Space | See the songs that use it |
-| ⌘⌫ | Remove from FL Studio's lists |
 
 ### Your own folder names
 
