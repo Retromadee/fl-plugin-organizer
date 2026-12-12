@@ -26,7 +26,7 @@ Plugin Organizer tidies FL Studio's long plugin list into folders by **category*
 
 1. Download **Plugin-Organizer.dmg** from the [latest release](https://github.com/Retromadee/plugin-organizer/releases/latest).
 2. Open it and drag **Plugin Organizer** onto **Applications**.
-3. The first time you open it, **right-click the app, then choose Open, then Open again**. Apple hasn't checked the app (it isn't notarized), so a plain double-click only shows a warning.
+3. The first time you open it, macOS blocks it because Apple hasn't checked the app (it isn't notarized). Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**, then **Open**.
 
 You need macOS 13 Ventura or newer, on Apple silicon or Intel.
 

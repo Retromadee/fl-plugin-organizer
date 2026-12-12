@@ -20,7 +20,7 @@ A free Mac app that sorts FL Studio's plugin list into folders by **category** a
 
 1. Download **Plugin-Organizer.dmg** from [Releases](https://github.com/Retromadee/plugin-organizer/releases/latest).
 2. Drag the app to Applications.
-3. The first time you open it, right-click the app, then choose **Open**.
+3. Open it. The first time, macOS blocks it because it isn't from the App Store. Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
 
 You need macOS 13 or newer.
 
